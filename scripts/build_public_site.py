@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 import shutil
-import tempfile
 from datetime import date
 from importlib.resources import files
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -39,54 +39,76 @@ from creditvintage.public_credit import verify_public_benchmark, write_public_be
 from creditvintage.review_bundle import (
     compare_review_bundles,
     comparison_receipt,
-    export_review_zip,
+    replay_review_zip,
 )
-from creditvintage.reviews import initialize_reviews, record_review, review_workspace
 from creditvintage.sample import generate, generate_feature_quality
 from creditvintage.sba_credit import verify_sba_benchmark, write_sba_benchmark
+from creditvintage.workbench import MAX_REVIEW_UNPACKED_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The first pair drives the demo. Keep earlier pairs at their published URLs.
+REVIEW_EXAMPLE_PAIRS = (
+    (
+        "a402235c50a6e4a4d1fca382977b41368f5ff2295f815de099f77e77f0cb7a57",
+        "fc6b1aa6e9c6a77eb6e17a81d74623397dd2a64b8bb17627158b2252e8dad508",
+    ),
+    (
+        "bee33a7b92a41e92e2467d5253fd1dc83d1b1c38b55c214ae441c933f69a302c",
+        "688434131f859829838b507cfa50aadc541a9be89dc3c80e677e8e9593dfce1f",
+    ),
+)
 
-def build_review_demo(analysis: Path, destination: Path) -> None:
-    with tempfile.TemporaryDirectory(prefix="creditvintage-demo-") as temporary:
-        database = Path(temporary) / "reviews.sqlite"
-        initialize_reviews(analysis, database)
-        workspace = review_workspace(database)
-        if workspace["source"]["data_kind"] != "synthetic" or not workspace["cases"]:
-            raise ValueError("The public workbench requires synthetic cases")
-        identity = workspace["cases"][0]["application_id"]
-        claim = record_review(database, identity, "claim", "Demo analyst", 0, "sample-claim")
-        baseline, baseline_receipt = export_review_zip(database)
-        resolve = record_review(
-            database,
-            identity,
-            "resolve",
-            "Demo analyst",
-            1,
-            "sample-resolve",
-            note="The synthetic case needs a second review of the income source.",
-            evidence="synthetic-doc:income-001",
-            outcome="escalated",
-        )
-        archive, receipt = export_review_zip(database)
-        baseline_digest = baseline_receipt["bundle_sha256"]
-        digest = receipt["bundle_sha256"]
-        earlier = Path(temporary) / "baseline.zip"
-        earlier.write_bytes(baseline)
-        exported = Path(temporary) / "evidence.zip"
-        exported.write_bytes(archive)
-        comparison = compare_review_bundles(
-            earlier,
-            exported,
-            baseline_sha256=baseline_digest,
-            current_sha256=digest,
+
+def build_review_demo(destination: Path) -> None:
+    archives = {
+        digest: (destination / f"creditvintage-{digest}.zip").read_bytes()
+        for pair in REVIEW_EXAMPLE_PAIRS
+        for digest in pair
+    }
+    comparisons = [
+        compare_review_bundles(
+            BytesIO(archives[earlier]),
+            BytesIO(archives[later]),
+            baseline_sha256=earlier,
+            current_sha256=later,
             include_actions=True,
+            max_unpacked_bytes=MAX_REVIEW_UNPACKED_BYTES,
         )
-        current = comparison["current"]
-        if comparison["added_events"] != 1 or current["events"] != 2:
-            raise ValueError("The review example must replay a claim followed by one decision")
-    destination.mkdir(parents=True, exist_ok=False)
+        for earlier, later in REVIEW_EXAMPLE_PAIRS
+    ]
+    if any(
+        comparison["source"]["data_kind"] != "synthetic"
+        or comparison["baseline"]["events"] != 1
+        or comparison["current"]["events"] != 2
+        for comparison in comparisons
+    ):
+        raise ValueError(
+            "The public review examples require synthetic claim and decision snapshots"
+        )
+    comparison = comparisons[0]
+    digest = comparison["current"]["bundle_sha256"]
+    snapshot = replay_review_zip(
+        archives[digest], expected_sha256=digest, max_unpacked_bytes=MAX_REVIEW_UNPACKED_BYTES
+    )
+    history = snapshot["history"]
+    if [event["action"] for event in history] != ["claim", "resolve"]:
+        raise ValueError("The review example must replay a claim followed by one decision")
+    queue = {
+        "source": snapshot["source"],
+        "cases": [
+            {**case, "status": "queued", "owner": None, "outcome": None, "version": 0}
+            for case in snapshot["cases"]
+        ],
+        "example": {
+            "application_id": history[0]["application_id"],
+            "bundle_sha256": digest,
+            "history": history,
+            "counts": snapshot["counts"],
+            "comparison": {**comparison, "receipt": comparison_receipt(comparison)},
+        },
+    }
+
     assets = files("creditvintage")
     for name in ("workbench.css", "workbench.js", "workbench-demo.js"):
         (destination / name).write_bytes(assets.joinpath(name).read_bytes())
@@ -94,17 +116,7 @@ def build_review_demo(analysis: Path, destination: Path) -> None:
     (destination / "index.html").write_text(
         index.replace('data-mode="local"', 'data-mode="demo"'), encoding="utf-8"
     )
-    queue = {key: workspace[key] for key in ("source", "cases")}
-    queue["example"] = {
-        "application_id": identity,
-        "bundle_sha256": digest,
-        "history": [claim["event"], resolve["event"]],
-        "counts": current["counts"],
-        "comparison": {**comparison, "receipt": comparison_receipt(comparison)},
-    }
     (destination / "queue.json").write_text(json.dumps(queue), encoding="utf-8")
-    (destination / f"creditvintage-{baseline_digest}.zip").write_bytes(baseline)
-    (destination / f"creditvintage-{digest}.zip").write_bytes(archive)
 
 
 def build(destination: Path) -> dict[str, Any]:
@@ -138,7 +150,7 @@ def build(destination: Path) -> dict[str, Any]:
         )
     write_analysis(destination / "demo", destination / "analysis")
     analysis = verify_analysis(destination / "analysis")
-    build_review_demo(destination / "analysis", destination / "review/")
+    build_review_demo(destination / "review")
     summary = write_demo(destination / "lineage")
     checked = verify_lineage(destination / "lineage")
     write_benchmark(benchmark(*generate(), data_kind="synthetic"), destination / "benchmark")
