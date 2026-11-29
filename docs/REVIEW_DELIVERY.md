@@ -61,6 +61,17 @@ $current = .\.venv\Scripts\creditvintage.exe review-export outputs/reviews.sqlit
 
 没有新事件时，`added_events` 为 0，`changed_cases` 为空。来源不同、历史被改写或参数顺序颠倒时，命令返回 2。两个摘要参数可独立传入，各自与另外保存的检查点匹配时，对应的 `checkpoint_matched` 为 true。
 
+## 保存和复核对账回执
+
+对账完成后，点击 **Download comparison receipt** 保存 JSON，或通过当前源码的命令生成同一份回执。回执记录两份底稿的清单摘要、冻结来源、事件数、队列总数和案例状态变化。完整操作、操作者、备注和材料引用保存在原底稿中。
+
+```powershell
+.\.venv\Scripts\creditvintage.exe compare-reviews baseline.zip current.zip --receipt > comparison.json
+.\.venv\Scripts\creditvintage.exe compare-reviews baseline.zip current.zip --check-receipt comparison.json
+```
+
+接收人保存回执和两份 ZIP。第二条命令重放两份底稿并核对回执，成功时返回 `receipt_verified` 为 true，内容不符时返回 2。若还需核对另行保存的可信摘要，在核验时加上 `--baseline-sha256` 和 `--current-sha256`。对账回执记录同一对快照在不同机器上可重算的结果。
+
 ## 为什么哈希和重放都要有
 
 | 检查 | 回答的问题 | 不能证明什么 |

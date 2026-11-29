@@ -16,6 +16,7 @@ from creditvintage.core import DataContractError
 from creditvintage.review_bundle import (
     compare_review_bundles,
     compare_workspace_to_bundle,
+    comparison_receipt,
     export_review_zip,
     replay_review_zip,
 )
@@ -205,6 +206,7 @@ def create_workbench_server(workspace: Path | None, port: int) -> ThreadingHTTPS
                         max_unpacked_bytes=MAX_REVIEW_UNPACKED_BYTES,
                         include_actions=True,
                     )
+                    result["receipt"] = comparison_receipt(result)
                 self.send_json(200, result)
             except (OSError, ValueError) as exc:
                 self.send_json(422, {"error": str(exc)})
@@ -248,6 +250,7 @@ def create_workbench_server(workspace: Path | None, port: int) -> ThreadingHTTPS
                     max_unpacked_bytes=MAX_REVIEW_UNPACKED_BYTES,
                     include_actions=True,
                 )
+                result["receipt"] = comparison_receipt(result)
                 self.send_json(200, result)
             except (OSError, ValueError) as exc:
                 self.send_json(422, {"error": str(exc)})

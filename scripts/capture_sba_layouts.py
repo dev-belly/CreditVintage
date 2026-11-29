@@ -12,9 +12,13 @@ from pathlib import Path
 from threading import Thread
 from typing import Any
 
-from playwright.sync_api import Browser, expect, sync_playwright
+from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from creditvintage.review_bundle import compare_review_bundles, verify_review_bundle
+from creditvintage.review_bundle import (
+    compare_review_bundles,
+    verify_comparison_receipt,
+    verify_review_bundle,
+)
 from creditvintage.reviews import initialize_reviews, record_review
 from creditvintage.workbench import create_workbench_server
 
@@ -154,6 +158,17 @@ def check_brief(
     }
 
 
+def check_comparison_receipt(page: Page, comparison: dict[str, Any]) -> None:
+    with page.expect_download() as pending:
+        page.get_by_role("button", name="Download comparison receipt").click()
+    download = pending.value
+    baseline = comparison["baseline"]["bundle_sha256"][:12]
+    current = comparison["current"]["bundle_sha256"][:12]
+    if download.suggested_filename != f"creditvintage-{baseline}-{current}-comparison.json":
+        raise ValueError("The receipt name differs from the two snapshot checkpoints")
+    verify_comparison_receipt(download.path(), comparison)
+
+
 def check_review_demo(browser: Browser, destination: Path, base_url: str) -> None:
     errors: list[str] = []
     for width in (1440, 390, 320):
@@ -206,6 +221,7 @@ def check_review_demo(browser: Browser, destination: Path, base_url: str) -> Non
             )
             if len(comparison["changed_cases"]) != 1 or comparison["added_events"] != 1:
                 raise ValueError("The downloaded pair does not replay the displayed comparison")
+            check_comparison_receipt(page, comparison)
             expect(row.locator("th")).to_have_text(comparison["changed_cases"][0]["application_id"])
             page.get_by_text("Inspect new actions", exact=True).click()
             actions = page.locator("#compare-events li")
@@ -330,6 +346,7 @@ def check_workspace_comparison(browser: Browser, analysis: Path) -> None:
                 captured = verify_review_bundle(compared_zip, expected_sha256=compared_digest)
                 if captured["events"] != 2 or captured["counts"]["resolved"] != 1:
                     raise ValueError("The compared download must reproduce event 2 after event 3")
+                check_comparison_receipt(page, compare_review_bundles(baseline, compared_zip))
                 refresh.click()
                 expect(page.locator("#case-status")).to_have_text("Queued")
                 expect(result).to_be_hidden()
@@ -406,8 +423,10 @@ def check_review_reader(browser: Browser, demo: Path) -> None:
             later_zip = page.get_by_label("Later review ZIP")
             baseline_checkpoint = page.get_by_label("Saved baseline checkpoint")
             later_checkpoint = page.get_by_label("Saved later checkpoint")
-            earlier_zip.set_input_files(demo / f"creditvintage-{baseline}.zip")
-            later_zip.set_input_files(demo / f"creditvintage-{digest}.zip")
+            earlier_path = demo / f"creditvintage-{baseline}.zip"
+            later_path = demo / f"creditvintage-{digest}.zip"
+            earlier_zip.set_input_files(earlier_path)
+            later_zip.set_input_files(later_path)
             baseline_checkpoint.fill(baseline)
             later_checkpoint.fill("0" * 64)
             compare = page.get_by_role("button", name="Compare ZIPs")
@@ -420,6 +439,7 @@ def check_review_reader(browser: Browser, demo: Path) -> None:
             expect(page.locator("#compare-rows td").first).to_have_text("In review · v1")
             expect(page.locator("#compare-rows td").last).to_have_text("Resolved · Escalated · v2")
             expect(page.locator("#compare-download")).to_be_hidden()
+            check_comparison_receipt(page, compare_review_bundles(earlier_path, later_path))
             page.get_by_text("Snapshot checkpoints", exact=True).click()
             expect(page.locator("#compare-baseline-label")).to_contain_text("checkpoint matched")
             expect(page.locator("#compare-current-label")).to_contain_text("checkpoint matched")
@@ -428,11 +448,12 @@ def check_review_reader(browser: Browser, demo: Path) -> None:
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise ValueError("The review reader overflows the viewport")
 
-            earlier_zip.set_input_files(demo / f"creditvintage-{digest}.zip")
-            later_zip.set_input_files(demo / f"creditvintage-{baseline}.zip")
+            earlier_zip.set_input_files(later_path)
+            later_zip.set_input_files(earlier_path)
             baseline_checkpoint.clear()
             later_checkpoint.clear()
             expect(page.locator("#compare-result")).to_be_hidden()
+            expect(page.locator("#compare-receipt")).to_be_hidden()
             compare.click()
             expect(page.locator("#compare-message")).to_contain_text("does not extend the baseline")
             if errors:

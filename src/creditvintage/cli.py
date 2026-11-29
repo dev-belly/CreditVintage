@@ -39,7 +39,13 @@ from creditvintage.lineage import verify_lineage, write_demo
 from creditvintage.model import evaluate
 from creditvintage.monitoring import monitor, preflight_monitor, verify_monitor, write_monitor
 from creditvintage.public_credit import verify_public_benchmark, write_public_benchmark
-from creditvintage.review_bundle import compare_review_bundles, export_reviews, verify_review_bundle
+from creditvintage.review_bundle import (
+    compare_review_bundles,
+    comparison_receipt,
+    export_reviews,
+    verify_comparison_receipt,
+    verify_review_bundle,
+)
 from creditvintage.reviews import initialize_reviews, record_review, review_status
 from creditvintage.sample import generate, generate_feature_quality
 from creditvintage.sba_credit import verify_sba_benchmark, write_sba_benchmark
@@ -198,10 +204,17 @@ def main(argv: list[str] | None = None) -> int:
     review_compare.add_argument("current", type=Path, help="Later evidence directory or ZIP")
     review_compare.add_argument("--baseline-sha256", help="Trusted digest of the baseline delivery")
     review_compare.add_argument("--current-sha256", help="Trusted digest of the current delivery")
-    review_compare.add_argument(
+    compare_output = review_compare.add_mutually_exclusive_group()
+    compare_output.add_argument(
         "--include-actions",
         action="store_true",
         help="Include newly recorded notes and evidence references",
+    )
+    compare_output.add_argument(
+        "--receipt", action="store_true", help="Output a portable comparison receipt"
+    )
+    review_compare.add_argument(
+        "--check-receipt", type=Path, help="Verify a saved receipt against both deliveries"
     )
     lineage = commands.add_parser(
         "lineage-demo", help="Connect PITBridge sources to credit evaluation"
@@ -287,7 +300,13 @@ def main(argv: list[str] | None = None) -> int:
                 current_sha256=args.current_sha256,
                 include_actions=args.include_actions,
             )
-            print(json.dumps(delivery_comparison, indent=2))
+            if args.check_receipt is not None:
+                verify_comparison_receipt(args.check_receipt, delivery_comparison)
+                delivery_comparison["receipt_verified"] = True
+            output = (
+                comparison_receipt(delivery_comparison) if args.receipt else delivery_comparison
+            )
+            print(json.dumps(output, indent=2))
             return 0
         if args.command == "verify-benchmark":
             print(json.dumps(verify_benchmark(args.directory), indent=2))

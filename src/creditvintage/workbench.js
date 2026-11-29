@@ -9,6 +9,7 @@ const actor = byId("actor");
 const note = byId("note");
 const reference = byId("reference");
 const action = byId("action");
+const receiptButton = byId("compare-receipt");
 const money = new Intl.NumberFormat("en-US");
 const formatPD = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
 const dateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -45,6 +46,7 @@ let stateValid = false;
 let pending;
 let comparisonRequest;
 let comparedSnapshot;
+let comparedReceipt;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -229,7 +231,7 @@ function showVerification(filename, digest) {
   byId("evidence-verification").hidden = false;
 }
 
-function renderComparison({ baseline, current, added_events, changed_cases, new_actions = [] }) {
+function renderComparison({ baseline, current, added_events, changed_cases, new_actions = [], receipt }) {
   const changed = changed_cases.length;
   byId("compare-summary").textContent = added_events === 0
     ? "No new actions."
@@ -267,12 +269,16 @@ function renderComparison({ baseline, current, added_events, changed_cases, new_
     comparedSnapshot = current;
     byId("compare-download").hidden = false;
   }
+  comparedReceipt = receipt;
+  if (receiptButton) receiptButton.hidden = !receipt;
   byId("compare-result").hidden = false;
 }
 
 function clearComparison() {
   byId("compare-result").hidden = true;
   comparedSnapshot = undefined;
+  comparedReceipt = undefined;
+  if (receiptButton) receiptButton.hidden = true;
 }
 
 function invalidateComparison() {
@@ -439,6 +445,17 @@ byId("compare-form").addEventListener("submit", async (event) => {
     fields.disabled = false;
   }
 });
+function downloadFile(blob, filename) {
+  const link = node("a");
+  const href = URL.createObjectURL(blob);
+  link.href = href;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
 async function downloadEvidence(button, snapshot) {
   button.disabled = true;
   status("Preparing evidence…", false, "evidence-message");
@@ -454,15 +471,7 @@ async function downloadEvidence(button, snapshot) {
     if (!checkpointPattern.test(digest ?? "")) throw new Error("The evidence checkpoint is missing.");
     if (snapshot && digest !== snapshot.bundle_sha256) throw new Error("The downloaded snapshot differs from the comparison.");
     const filename = "creditvintage-" + digest.slice(0, 12) + ".zip";
-    const blob = await response.blob();
-    const link = node("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    const href = link.href;
-    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    downloadFile(await response.blob(), filename);
     showVerification(filename, digest);
     status("Download started. The replay command records this snapshot’s checkpoint.", false, "evidence-message");
   } catch (error) {
@@ -474,6 +483,13 @@ async function downloadEvidence(button, snapshot) {
 byId("workspace-download").addEventListener("click", (event) => void downloadEvidence(event.currentTarget));
 byId("compare-download").addEventListener("click", (event) => {
   if (comparedSnapshot) void downloadEvidence(event.currentTarget, comparedSnapshot);
+});
+receiptButton?.addEventListener("click", () => {
+  if (!comparedReceipt) return;
+  const baseline = comparedReceipt.baseline.bundle_sha256.slice(0, 12);
+  const current = comparedReceipt.current.bundle_sha256.slice(0, 12);
+  const json = JSON.stringify(comparedReceipt, null, 2) + "\n";
+  downloadFile(new Blob([json], { type: "application/json" }), `creditvintage-${baseline}-${current}-comparison.json`);
 });
 byId("reset").addEventListener("click", async () => {
   if (busy || !window.confirm("Clear this tab's sample review history?")) return;

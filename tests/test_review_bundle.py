@@ -22,6 +22,7 @@ from creditvintage.cli import main
 from creditvintage.core import DataContractError
 from creditvintage.review_bundle import (
     compare_review_bundles,
+    comparison_receipt,
     export_review_zip,
     export_reviews,
     verify_review_bundle,
@@ -329,6 +330,7 @@ def test_reader_compares_two_deliveries_without_a_database(
         pair = (("baseline", earlier), ("current", later))
         status, result = submit(pair)
         assert status == 200
+        receipt = result.pop("receipt")
         assert result == compare_review_bundles(
             earlier_directory,
             later_zip,
@@ -336,6 +338,7 @@ def test_reader_compares_two_deliveries_without_a_database(
             current_sha256=current_digest,
             include_actions=True,
         )
+        assert receipt == comparison_receipt(result)
         assert result["new_actions"] == [reopened["event"]]
         assert result["changed_cases"][0]["after"]["status"] == "queued"
 
@@ -406,12 +409,14 @@ def test_loopback_comparison_matches_the_two_cli_snapshots(
     assert response.status == 200
     assert response.getheader("Cache-Control") == "no-store"
     result = json.loads(response.read())
+    receipt = result.pop("receipt")
     assert result == compare_review_bundles(
         baseline_directory,
         current_directory,
         baseline_sha256=baseline["bundle_sha256"],
         include_actions=True,
     )
+    assert receipt == comparison_receipt(result)
     assert result["added_events"] == 1
     assert result["new_actions"] == [reopened["event"]]
     assert result["changed_cases"][0]["after"]["status"] == "queued"
@@ -511,7 +516,8 @@ def test_compare_deliveries_reports_appended_actions(
     current.write_bytes(archive)
     database.unlink()
 
-    command = ["compare-reviews", str(baseline), str(current), "--baseline-sha256", baseline_digest]
+    compare = ["compare-reviews", str(baseline), str(current)]
+    command = [*compare, "--baseline-sha256", baseline_digest]
     assert main([*command, "--current-sha256", receipt["bundle_sha256"]]) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "verified"
@@ -538,6 +544,44 @@ def test_compare_deliveries_reports_appended_actions(
     with ZipFile(current) as evidence:
         assert detailed.pop("new_actions") == json.loads(evidence.read("events.json"))[2:]
     assert detailed == result
+
+    assert main([*compare, "--receipt"]) == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert saved == {
+        "format": "creditvintage.review-comparison-receipt.v1",
+        "source": result["source"],
+        "baseline": {
+            "bundle_sha256": baseline_digest,
+            "events": 2,
+            "counts": result["baseline"]["counts"],
+        },
+        "current": {
+            "bundle_sha256": receipt["bundle_sha256"],
+            "events": 5,
+            "counts": result["current"]["counts"],
+        },
+        "added_events": 3,
+        "changed_cases": result["changed_cases"],
+    }
+    receipt_file = tmp_path / "comparison.json"
+    receipt_file.write_text(json.dumps(saved, sort_keys=True), encoding="utf-8")
+    check = [
+        *command,
+        "--current-sha256",
+        receipt["bundle_sha256"],
+        "--check-receipt",
+        str(receipt_file),
+    ]
+    assert main(check) == 0
+    assert json.loads(capsys.readouterr().out) == {**result, "receipt_verified": True}
+
+    saved["changed_cases"][1]["before"]["version"] = False
+    receipt_file.write_text(json.dumps(saved), encoding="utf-8")
+    assert main(check) == 2
+    error = capsys.readouterr()
+    assert error.out == ""
+    assert "Comparison receipt does not match" in error.err
+
     assert main([*command, "--current-sha256", baseline_digest]) == 2
     error = capsys.readouterr()
     assert error.out == ""
