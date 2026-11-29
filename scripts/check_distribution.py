@@ -613,7 +613,7 @@ def check(
             "--expected-sha256",
             baseline["bundle_sha256"],
         )
-        comparison = command(
+        compare_reviews = (
             "compare-reviews",
             "review-at-claim",
             "review-evidence",
@@ -621,10 +621,21 @@ def check(
             baseline["bundle_sha256"],
             "--current-sha256",
             delivery["bundle_sha256"],
-            "--include-actions",
         )
-        if restored["events"] != 1 or comparison["new_actions"] != [decision["event"]]:
-            raise ValueError("Installed CLI did not recover the claim snapshot and its exact delta")
+        receipt = command(*compare_reviews, "--receipt")
+        (work / "comparison.json").write_text(json.dumps(receipt), encoding="utf-8")
+        review_comparison = command(
+            *compare_reviews,
+            "--include-actions",
+            "--check-receipt",
+            "comparison.json",
+        )
+        if (
+            restored["events"] != 1
+            or review_comparison["new_actions"] != [decision["event"]]
+            or review_comparison["receipt_verified"] is not True
+        ):
+            raise ValueError("Installed CLI did not verify the comparison receipt and claim delta")
         missing = command("lineage-demo", "--out", "missing-integration", expected=2)
         if (
             "Install PITBridge first" not in missing["stderr"]
@@ -678,6 +689,7 @@ def check(
             "accepted_review_events": final["events"],
             "retry_and_stale_version": "verified",
             "portable_review_evidence": "replayed with external checkpoint",
+            "review_comparison_receipt": "verified against both deliveries",
             "optional_lineage": lineage,
         }
 

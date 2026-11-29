@@ -36,7 +36,11 @@ from creditvintage.feature_quality import (
 from creditvintage.lineage import verify_lineage, write_demo
 from creditvintage.monitoring import verify_monitor
 from creditvintage.public_credit import verify_public_benchmark, write_public_benchmark
-from creditvintage.review_bundle import compare_review_bundles, export_review_zip
+from creditvintage.review_bundle import (
+    compare_review_bundles,
+    comparison_receipt,
+    export_review_zip,
+)
 from creditvintage.reviews import initialize_reviews, record_review, review_workspace
 from creditvintage.sample import generate, generate_feature_quality
 from creditvintage.sba_credit import verify_sba_benchmark, write_sba_benchmark
@@ -96,7 +100,7 @@ def build_review_demo(analysis: Path, destination: Path) -> None:
         "bundle_sha256": digest,
         "history": [claim["event"], resolve["event"]],
         "counts": current["counts"],
-        "comparison": comparison,
+        "comparison": {**comparison, "receipt": comparison_receipt(comparison)},
     }
     (destination / "queue.json").write_text(json.dumps(queue), encoding="utf-8")
     (destination / f"creditvintage-{baseline_digest}.zip").write_bytes(baseline)

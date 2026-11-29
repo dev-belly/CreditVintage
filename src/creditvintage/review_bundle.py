@@ -16,6 +16,7 @@ from creditvintage.reviews import _connection, _load, _replay, _status
 from creditvintage.validation import parse_json
 
 FORMAT = "creditvintage.review-evidence.v1"
+COMPARISON_RECEIPT_FORMAT = "creditvintage.review-comparison-receipt.v1"
 FILES = ("source.json", "review_queue.csv", "events.json", "status.json")
 type _ReviewSnapshot = tuple[dict[str, Any], list[dict[str, Any]]]
 
@@ -294,3 +295,25 @@ def _compare_snapshots(
     if include_actions:
         comparison["new_actions"] = current_events[len(baseline_events) :]
     return comparison
+
+
+def comparison_receipt(comparison: dict[str, Any]) -> dict[str, Any]:
+    """Record the comparison fields that can be reproduced from the two deliveries."""
+    snapshot_fields = ("bundle_sha256", "events", "counts")
+    return {
+        "format": COMPARISON_RECEIPT_FORMAT,
+        "source": comparison["source"],
+        "baseline": {field: comparison["baseline"][field] for field in snapshot_fields},
+        "current": {field: comparison["current"][field] for field in snapshot_fields},
+        "added_events": comparison["added_events"],
+        "changed_cases": comparison["changed_cases"],
+    }
+
+
+def verify_comparison_receipt(path: Path, comparison: dict[str, Any]) -> None:
+    """Check a saved receipt against a freshly replayed comparison."""
+    receipt = parse_json(path.read_bytes(), "comparison receipt")
+    expected = comparison_receipt(comparison)
+    # JSON text comparison distinguishes integers from booleans and floats.
+    if json.dumps(receipt, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise DataContractError("Comparison receipt does not match the verified deliveries")
