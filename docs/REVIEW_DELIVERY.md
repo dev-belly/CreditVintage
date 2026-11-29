@@ -4,9 +4,11 @@
 
 ## 浏览器演示与下载
 
-打开[已结案的合成案例](https://dev-belly.github.io/CreditVintage/review/#evidence)，展开 **Inspect recorded actions** 查看认领和结案记录。**Open this case in practice** 打开同一条合成记录的练习状态。练习操作保存在当前标签页，演示底稿随站点发布固定。
+在合成案例中展开 **Inspect recorded actions**，查看认领和结案记录。**Open this case in practice** 打开同一条合成记录的练习状态。练习操作保存在当前标签页。[打开公开示例](https://dev-belly.github.io/CreditVintage/review/#evidence)
 
 **Download example ZIP** 下载已核验的合成底稿。通过 `review-web` 打开的本地工作台提供 **Download workspace ZIP**，下载当次读取事务中的完整复核队列和已保存操作。页面的 **Replay the downloaded evidence** 给出包含文件名和清单摘要的命令。
+
+站点发布时会用文件名中的清单摘要核验固定的合成 ZIP，再重放案例并生成回执。后续构建沿用这组下载链接。2026 年 11 月 28 日发布的示例也按当时公开的摘要归档。[早期认领底稿](review/creditvintage-bee33a7b92a41e92e2467d5253fd1dc83d1b1c38b55c214ae441c933f69a302c.zip) · [早期结案底稿](review/creditvintage-688434131f859829838b507cfa50aadc541a9be89dc3c80e677e8e9593dfce1f.zip)
 
 ## 在浏览器核验收到的 ZIP
 
