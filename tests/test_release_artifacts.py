@@ -19,6 +19,20 @@ VERSION = tomllib.loads((SCRIPT.parents[1] / "pyproject.toml").read_text())["pro
 COMMIT = "a" * 40
 
 
+def write_source_archive(path: Path, *, omit: Path | None = None):
+    source = SCRIPT.parents[1]
+    prefix = f"creditvintage_research-{VERSION}/"
+    with tarfile.open(path, "w:gz") as archive:
+        content = f'[project]\nversion = "{VERSION}"\n'.encode()
+        info = tarfile.TarInfo(prefix + "pyproject.toml")
+        info.size = len(content)
+        archive.addfile(info, io.BytesIO(content))
+        for pattern in ("docs/review/*.zip", "scripts/templates/*.html"):
+            for resource in sorted(source.glob(pattern)):
+                if resource != omit:
+                    archive.add(resource, arcname=prefix + resource.relative_to(source).as_posix())
+
+
 @pytest.fixture
 def inputs(tmp_path):
     dist = tmp_path / "dist"
@@ -29,11 +43,7 @@ def inputs(tmp_path):
             f"creditvintage_research-{VERSION}.dist-info/METADATA",
             f"Name: creditvintage-research\nVersion: {VERSION}\n",
         )
-    with tarfile.open(dist / f"creditvintage_research-{VERSION}.tar.gz", "w:gz") as archive:
-        content = f'[project]\nversion = "{VERSION}"\n'.encode()
-        info = tarfile.TarInfo(f"creditvintage_research-{VERSION}/pyproject.toml")
-        info.size = len(content)
-        archive.addfile(info, io.BytesIO(content))
+    write_source_archive(dist / f"creditvintage_research-{VERSION}.tar.gz")
     check = tmp_path / "checked.json"
     check.write_text(
         json.dumps(
@@ -89,6 +99,17 @@ def test_unverified_installed_wheel_cannot_become_a_release(inputs):
     check.write_text(json.dumps({"status": "failed", "card_credit": {"refitted": True}}))
     with pytest.raises(ValueError, match="must pass"):
         release.prepare(dist, check, output, COMMIT)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("pattern", ["docs/review/*.zip", "scripts/templates/*.html"])
+def test_release_rejects_missing_source_demo_resources(inputs, pattern):
+    dist, check, output = inputs
+    missing = next(SCRIPT.parents[1].glob(pattern))
+    write_source_archive(dist / f"creditvintage_research-{VERSION}.tar.gz", omit=missing)
+    with pytest.raises(ValueError, match="Source distribution is missing") as error:
+        release.prepare(dist, check, output, COMMIT)
+    assert missing.name in str(error.value)
     assert not output.exists()
 
 

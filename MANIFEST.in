@@ -1,8 +1,10 @@
 include .gitattributes
 recursive-include .github/workflows *.yml
 recursive-include scripts *.py
+recursive-include scripts/templates *.html
 recursive-include examples *.py *.sql *.html *.json
 recursive-include docs *.md *.html *.csv *.json
+recursive-include docs/review *.zip
 recursive-include tests *.py *.json *.md
 global-exclude __pycache__ *.py[cod]
 recursive-include .github/ISSUE_TEMPLATE *.yml
