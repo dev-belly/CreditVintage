@@ -44,6 +44,28 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def verify_source_archive(path: Path, version: str) -> None:
+    """Check the source version and the files needed to rebuild the public demos."""
+    prefix = f"creditvintage_research-{version}/"
+    with tarfile.open(path) as contents:
+        metadata = contents.extractfile(prefix + "pyproject.toml")
+        if (
+            metadata is None
+            or tomllib.loads(metadata.read().decode())["project"]["version"] != version
+        ):
+            raise ValueError("Source-distribution version differs from the source version")
+        for pattern in ("docs/review/*.zip", "scripts/templates/*.html"):
+            for original in sorted(ROOT.glob(pattern)):
+                relative = original.relative_to(ROOT).as_posix()
+                try:
+                    member = contents.getmember(prefix + relative)
+                except KeyError as error:
+                    raise ValueError(f"Source distribution is missing {relative}") from error
+                packed = contents.extractfile(member) if member.isfile() else None
+                if packed is None or packed.read() != original.read_bytes():
+                    raise ValueError(f"Source-distribution resource differs: {relative}")
+
+
 def prepare(
     distributions: Path, check_result: Path, destination: Path, commit: str
 ) -> dict[str, Any]:
@@ -80,10 +102,7 @@ def prepare(
             or BytesParser().parsebytes(contents.read(metadata[0]))["Version"] != version
         ):
             raise ValueError("Wheel metadata version differs from the source version")
-    with tarfile.open(archive) as contents:
-        member = contents.extractfile(f"creditvintage_research-{version}/pyproject.toml")
-        if member is None or tomllib.loads(member.read().decode())["project"]["version"] != version:
-            raise ValueError("Source-distribution version differs from the source version")
+    verify_source_archive(archive, version)
     if destination.exists():
         raise FileExistsError(f"Choose a new release directory: {destination}")
     destination.mkdir(parents=True)
@@ -115,9 +134,10 @@ def verify(directory: Path, commit: str) -> dict[str, Any]:
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
         "version"
     ]
+    source_archive = f"creditvintage_research-{version}.tar.gz"
     expected = {
         f"creditvintage_research-{version}-py3-none-any.whl",
-        f"creditvintage_research-{version}.tar.gz",
+        source_archive,
         "installed-check.json",
     }
     if (
@@ -140,6 +160,7 @@ def verify(directory: Path, commit: str) -> dict[str, Any]:
     )
     if (directory / "CHECKSUMS.sha256").read_text(encoding="utf-8") != wanted:
         raise ValueError("Release checksum list differs")
+    verify_source_archive(directory / source_archive, version)
     check = json.loads((directory / "installed-check.json").read_text(encoding="utf-8"))
     if (
         check.get("status") != "verified"

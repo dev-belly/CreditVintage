@@ -12,11 +12,11 @@
 
 ## 在浏览器核验收到的 ZIP
 
-从当前源码安装后，运行 `creditvintage review-web`，打开终端显示的本机地址。选择 **Review evidence ZIP**。如果另行收到了清单摘要，可粘贴到 **Saved checkpoint**。点击 **Verify and open** 后，可以筛选案件，查看决定、备注和材料引用，也可以在 **Snapshot details** 查看队列来源和清单摘要。
+安装 CreditVintage 0.9.0 或更高版本后，运行 `creditvintage review-web`，打开终端显示的本机地址。选择 **Review evidence ZIP**。如果另行收到了清单摘要，可粘贴到 **Saved checkpoint**。点击 **Verify and open** 后，可以筛选案件，查看决定、备注和材料引用，也可以在 **Snapshot details** 查看队列来源和清单摘要。[安装说明](releases/v0.9.0.md)
 
 **Saved checkpoint matched** 表示底稿重放成功，并与另外保存的摘要一致。**Internal replay verified** 表示文件通过了包内清单和事件重放检查。底稿由本地服务读取。已打开 SQLite 工作区时，可通过 **Open a delivered ZIP** 进入同一只读界面。
 
-从仓库当前源码安装后，可以直接将 ZIP 路径传给 `creditvintage verify-reviews`。命令读取五个证据文件并重放，原 ZIP 保持只读。旧版 `v0.8.2` 可解压到单独目录后核验，适用其已发布的校验规则。
+从 0.9.0 起，可以直接将 ZIP 路径传给 `creditvintage verify-reviews`。命令读取五个证据文件并重放，原 ZIP 保持只读。旧版 `v0.8.2` 可解压到单独目录后核验，适用其已发布的校验规则。
 
 ## 五分钟演示
 
@@ -44,7 +44,7 @@ $checkpoint = $delivery.bundle_sha256
 
 [公开合成案例](https://dev-belly.github.io/CreditVintage/review/#evidence)展示了从认领到结案的变化。**Download baseline ZIP** 是认领后的快照，**Download example ZIP** 是结案后的快照。两份底稿及其摘要可在本地独立核验。
 
-已经拿到两份底稿时，可用当前源码提供的 `compare-reviews` 对账。两个输入都支持导出目录或从工作台下载的 ZIP。
+已经拿到两份底稿时，可用 0.9.0 提供的 `compare-reviews` 对账。两个输入都支持导出目录或从工作台下载的 ZIP。
 
 ```powershell
 $current = .\.venv\Scripts\creditvintage.exe review-export outputs/reviews.sqlite --out outputs/review-delivery-next | ConvertFrom-Json
@@ -65,7 +65,7 @@ $current = .\.venv\Scripts\creditvintage.exe review-export outputs/reviews.sqlit
 
 ## 保存和复核对账回执
 
-对账完成后，点击 **Download comparison receipt** 保存 JSON，或通过当前源码的命令生成同一份回执。回执记录两份底稿的清单摘要、冻结来源、事件数、队列总数和案例状态变化。完整操作、操作者、备注和材料引用保存在原底稿中。
+对账完成后，点击 **Download comparison receipt** 保存 JSON，也可用命令生成同一份回执。回执记录两份底稿的清单摘要、冻结来源、事件数、队列总数和案例状态变化。完整操作、操作者、备注和材料引用保存在原底稿中。
 
 ```powershell
 .\.venv\Scripts\creditvintage.exe compare-reviews baseline.zip current.zip --receipt > comparison.json
@@ -107,9 +107,7 @@ $current = .\.venv\Scripts\creditvintage.exe review-export outputs/reviews.sqlit
 这层规则仍不能发现所有合法的整体改写。例如把原始 PD 换成另一个合法值，并同步重写所有内部证据，
 依然需要原先独立保存的检查点来辨别。因此它补充的是数据与顺序约束，不是来源认证。
 
-**版本范围：** 本节对应包含本次修复的源码。已发布 `v0.8.2` 安装包保留早先的清单检查，
-尚不包含这层修复；使用源码时按 README 的源码安装步骤操作。现有发布标签与安装包未被替换。
-具体反例见 [清单契约测试](../tests/test_review_queue_contract.py)。
+这套清单规则从 0.9.0 起随安装包发布。v0.8.2 使用当时的清单检查。[清单契约测试](../tests/test_review_queue_contract.py) · [0.9.0 安装说明](releases/v0.9.0.md)
 
 ## 导出时有人继续操作怎么办
 

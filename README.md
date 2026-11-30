@@ -94,7 +94,7 @@ fully verifies and refits a saved SBA bundle, then independently recalculates
 all nine policy rows and all 3,000 queue rows from saved predictions. It keeps
 labels out of ranking, makes tie ordering explicit and distinguishes 26/1,000
 precision from 26/89 event capture. The example needs its repository Python
-and SQL files; installing the published v0.8.2 wheel alone does not supply them.
+and SQL files from a source checkout or the source archive.
 
 
 The larger [UCI credit-card experiment](docs/CARD_CREDIT.md) uses **30,000
@@ -258,7 +258,11 @@ customer-segment interpretation and a minimal SQL query.
 
 [Try the case review demo](https://dev-belly.github.io/CreditVintage/review/) with 48 synthetic cases. Claim, resolve, release or reopen a case and inspect its history. The demo keeps its changes in the current browser tab. The local workbench records the same actions in SQLite.
 
-[Replay a completed example](https://dev-belly.github.io/CreditVintage/review/#evidence). Inspect its two recorded actions, open the same case in the practice queue, or download the verified ZIP. **Compare deliveries** shows the change from claim to decision and offers the earlier ZIP with both checkpoints available on the page. From a current source checkout, `creditvintage verify-reviews` reads the ZIP directly.
+Inspect two recorded actions in the completed example, open the same case in the
+practice queue or download the verified ZIP. **Compare deliveries** shows the
+transition from claim to decision and includes the earlier ZIP and both
+checkpoints. CreditVintage 0.9.0 reads the ZIP directly with
+`creditvintage verify-reviews`. [Open the completed example](https://dev-belly.github.io/CreditVintage/review/#evidence).
 
 Run `creditvintage review-web` to open a local evidence reader without a database.
 Choose the ZIP and optionally enter a separately saved checkpoint. The reader
@@ -285,8 +289,8 @@ delivers a portable CSV/JSON evidence bundle. `creditvintage verify-reviews outp
 replays all cases without the database. The [delivery walkthrough](docs/REVIEW_DELIVERY.md)
 shows how a separately saved `--expected-sha256` checkpoint also detects a consistent rewrite;
 internal hashes alone do not authenticate the author or evidence.
-To reconcile two deliveries, run `creditvintage compare-reviews BASELINE CURRENT`
-from the current source checkout. It verifies both snapshots, checks for an
+With version 0.9.0 or later, run `creditvintage compare-reviews BASELINE CURRENT`
+to reconcile two deliveries. It verifies both snapshots, checks for an
 unbroken review history, and reports the number of new actions and the cases affected.
 Use `--include-actions` to include the appended records. The browser workbench
 can download the exact workspace snapshot and a comparison receipt. Use
@@ -294,11 +298,10 @@ can download the exact workspace snapshot and a comparison receipt. Use
 with `--check-receipt RECEIPT.json` to verify it. Use `review-export --through-event`
 to recreate an earlier delivery from its saved event count and checkpoint.
 
-The current source also checks the frozen queue's per-loan values and score/ID
+Version 0.9.0 checks the frozen queue's per-loan values and score/ID
 ordering before status replay, new review events or export. Rehashed nonfinite
-PDs, invalid amounts/dates and reordered priorities are rejected without
-rewriting valid v1 evidence. The published v0.8.2 wheel retains the earlier
-queue checks; see the [source correction and version scope](docs/REVIEW_DELIVERY.md#2026-11-10-源码修复先核对清单再重放操作).
+PDs, invalid amounts or dates and reordered priorities are rejected. Valid
+v1 evidence remains readable. [Queue validation rules](docs/REVIEW_DELIVERY.md#2026-11-10-源码修复先核对清单再重放操作).
 
 The workspace stores a label-free queue and review events. Its completion rate is the share
 of cases resolved. In the local workspace, reviewers declare their names and enter text references
@@ -411,23 +414,16 @@ monitor files private.
 
 ## Run and verify
 
-Version **0.8.2** distributions are published under [GitHub Releases](https://github.com/dev-belly/CreditVintage/releases/tag/v0.8.2)
-only after all main CI jobs pass. The downloadable wheel is the same artifact
-that passed clean installation and complete offline refitting. Each release
-includes its source archive, installed-check evidence, commit/version manifest
-and SHA-256 checksums. Existing version tags are preserved; changes require a
-version bump. Install the wheel into a Python 3.12+ virtual environment, then
-use the commands above without cloning this repository. The
-[upgrade notes](docs/releases/v0.8.2.md) give the exact wheel URL and a short
-installation check. Existing commands, inputs and model protocols remain
-compatible. This patch ships recoverable CSV initialization: interrupted writes
-leave no partial input case, so the same command can be retried. Its installed
-release gate checks seven failure stages, successful retries and existing-path
-preservation. The observed SBA model and source protocol are unchanged.
-The original feature-distribution format from v0.5.0 remains byte-compatible;
-earlier scoring/report protocols retain their contracts. The quality commands
-require v0.6.0 or its source; policy commands require v0.7.0; SBA commands require v0.8.0. Older wheels retain
-their documented capabilities.
+Install **CreditVintage 0.9.0** in a Python 3.12+ virtual environment to use the
+ZIP reader, exact snapshot export and comparison receipts. The release includes
+the wheel tested in a clean environment, the source archive, installed-check
+evidence, a commit/version manifest and SHA-256 checksums. Publication follows
+successful main CI, including the offline refits. [GitHub release](https://github.com/dev-belly/CreditVintage/releases/tag/v0.9.0) · [Installation and upgrade notes](docs/releases/v0.9.0.md).
+
+The v0.8.2 initializer introduced recovery after an interrupted CSV input build.
+Its seven failure-and-retry checks remain part of the installed test. The
+quality commands start at v0.6.0, policy commands at v0.7.0 and SBA commands at
+v0.8.0. [Previous release notes](docs/releases/v0.8.2.md).
 
 For the current `main` source, use Python 3.12+ and Git. Start in a new parent
 directory and obtain the repository:
