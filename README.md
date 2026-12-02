@@ -12,10 +12,11 @@ banking or risk analytics team should ask about before trusting a score.
 - **Practice SQL on saved predictions:** [Recalculate all SBA review budgets and queue members](docs/SBA_REVIEW_SQL.md) with SQLite from this source checkout.
 - **Inspect decision-time data and human review:** [Trace source availability](#source-to-prediction-lineage) and [inspect the review workflow](#a-durable-human-review-workflow).
 
-> **Data status:** The point-in-time event experiment is synthetic. The new
+> **Data status:** The point-in-time event experiment is synthetic. The
 > [SBA study](docs/SBA_CREDIT.md) uses 35,000 observed loans and real funding/charge-off
-> dates, with mature time-separated cohorts. It is retrospective: historical
-> feature revisions and first-publication times are absent. Separate
+> dates, with mature time-separated cohorts. SBA approval fields come from a
+> retrospective snapshot. The [unemployment comparison](docs/SBA_UNEMPLOYMENT.md)
+> adds a feature whose publication date can be checked for every loan. Separate
 > [card](docs/CARD_CREDIT.md) and [German credit](docs/PUBLIC_CREDIT.md) experiments
 > use 30,000 and 1,000 historical observed records. Their native targets and
 > random customer splits cannot validate the event pipeline's time controls
@@ -85,9 +86,14 @@ creditvintage verify-sba outputs/sba-credit
 The installed wheel runs this offline without PITBridge or a raw download.
 The complete ZIP includes sources, protocol, conversion audit, all predictions,
 year slices, queues and 900 paired bootstrap rows. The optional converter
-rebuilds the exact frozen sample from both full official CSVs. Historical
-feature availability remains unknown; this target is kept distinct from the
-synthetic 180-day and static UCI targets. [Actual-run feedback](https://github.com/dev-belly/CreditVintage/issues/new?template=sba_reproduction.yml).
+rebuilds the exact frozen sample from both full official CSVs.
+[Actual-run feedback](https://github.com/dev-belly/CreditVintage/issues/new?template=sba_reproduction.yml).
+
+The current checkout also runs the [SBA unemployment comparison](docs/SBA_UNEMPLOYMENT.md).
+It uses 145 archived BLS releases and records the selected source URL and
+publication date for each of the 35,000 loans. On the 2016–2017 test cohort,
+adding unemployment raised logistic AUC from 0.6723 to 0.6739, raised Brier
+from 0.009011 to 0.009105, and captured the same 26 of 89 events in 1,000 slots.
 
 From the current source checkout, the [SQLite exercise](docs/SBA_REVIEW_SQL.md)
 fully verifies and refits a saved SBA bundle, then independently recalculates

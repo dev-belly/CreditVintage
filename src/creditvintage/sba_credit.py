@@ -8,6 +8,7 @@ import platform
 import tempfile
 import zipfile
 import zlib
+from collections.abc import Iterator
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -89,9 +90,15 @@ def feature_matrix(loans: list[SbaLoan]) -> np.ndarray:
     )
 
 
-def fit_scores(loans: list[SbaLoan]) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
+def fit_scores(
+    loans: list[SbaLoan], *, unemployment_pct: list[float] | None = None
+) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
     validate_cohorts(loans)
     x = feature_matrix(loans)
+    numeric_columns = [0, 1, 2]
+    if unemployment_pct is not None:
+        x = np.column_stack((x, unemployment_pct))
+        numeric_columns.append(4)
     y = np.asarray([loan.chargeoff_24m for loan in loans], dtype=int)
     stages = {
         stage: np.asarray([i for i, loan in enumerate(loans) if loan.stage == stage])
@@ -101,7 +108,7 @@ def fit_scores(loans: list[SbaLoan]) -> tuple[dict[str, np.ndarray], dict[str, A
     numeric = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
     transform = ColumnTransformer(
         [
-            ("numeric", numeric, [0, 1, 2]),
+            ("numeric", numeric, numeric_columns),
             ("categorical", OneHotEncoder(handle_unknown="ignore", sparse_output=False), [3]),
         ],
         sparse_threshold=0,
@@ -148,6 +155,17 @@ def metrics(y: np.ndarray, scores: np.ndarray) -> dict[str, float | None]:
     }
 
 
+def funding_month_resamples(
+    months: list[str], *, iterations: int = ITERATIONS, seed: int = SEED
+) -> Iterator[np.ndarray]:
+    month_array = np.asarray(months)
+    groups = [np.flatnonzero(month_array == month) for month in sorted(set(months))]
+    rng = np.random.default_rng(seed)
+    for _ in range(iterations):
+        chosen = rng.choice(len(groups), size=len(groups), replace=True)
+        yield np.concatenate([groups[int(i)] for i in chosen])
+
+
 def month_bootstrap(
     y: np.ndarray,
     scores: dict[str, np.ndarray],
@@ -157,12 +175,9 @@ def month_bootstrap(
     seed: int = SEED,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Paired whole-month resampling; retain one-class replicates and valid counts."""
-    groups = [np.flatnonzero(np.asarray(months) == month) for month in sorted(set(months))]
-    rng = np.random.default_rng(seed)
     rows: list[dict[str, Any]] = []
-    for replicate in range(1, iterations + 1):
-        chosen = rng.choice(len(groups), size=len(groups), replace=True)
-        indices = np.concatenate([groups[int(i)] for i in chosen])
+    resamples = funding_month_resamples(months, iterations=iterations, seed=seed)
+    for replicate, indices in enumerate(resamples, 1):
         for method in METHODS:
             rows.append(
                 {
@@ -189,7 +204,7 @@ def month_bootstrap(
         paired.append(rows[offset + 2]["brier"] - rows[offset + 1]["brier"])
     return rows, {
         "unit": "test_funding_month",
-        "months": len(groups),
+        "months": len(set(months)),
         "seed": seed,
         "requested_replicates": iterations,
         "methods": intervals,
@@ -396,19 +411,20 @@ def _write(result: dict[str, Any], destination: Path) -> None:
         _csv(destination / name, result[key], columns)
     _json(destination / "summary.json", result["summary"])
     (destination / "index.html").write_text(render_report(result), encoding="utf-8", newline="")
+    seal_sba_evidence(destination, SBA_FILES, "creditvintage-sba-manifest-v1")
+
+
+def seal_sba_evidence(directory: Path, names: tuple[str, ...], schema: str) -> None:
     _json(
-        destination / "manifest.json",
-        {
-            "schema": "creditvintage-sba-manifest-v1",
-            "files_sha256": {name: _hash(destination / name) for name in SBA_FILES},
-        },
+        directory / "manifest.json",
+        {"schema": schema, "files_sha256": {name: _hash(directory / name) for name in names}},
     )
-    with zipfile.ZipFile(destination / "evidence.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for name in (*SBA_FILES, "manifest.json"):
+    with zipfile.ZipFile(directory / "evidence.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in (*names, "manifest.json"):
             entry = zipfile.ZipInfo(name, (2026, 10, 25, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = 0o644 << 16
-            archive.writestr(entry, (destination / name).read_bytes())
+            archive.writestr(entry, (directory / name).read_bytes())
 
 
 def write_sba_benchmark(destination: Path) -> dict[str, Any]:
@@ -446,7 +462,7 @@ def _same(actual: Any, expected: Any, label: str, *, tolerance: float = 1e-6) ->
         raise DataContractError(f"SBA {label} identity or count differs")
 
 
-def verify_sba_benchmark(directory: Path) -> dict[str, Any]:
+def check_sba_runtime() -> None:
     actual_runtime = {
         "numpy": np.__version__,
         "scipy": scipy.__version__,
@@ -454,17 +470,63 @@ def verify_sba_benchmark(directory: Path) -> dict[str, Any]:
     }
     if actual_runtime != NUMERICAL:
         raise DataContractError("SBA numerical runtime differs from the frozen versions")
+
+
+def check_sba_manifest(directory: Path, names: tuple[str, ...], schema: str) -> None:
     manifest = read_json_object(directory / "manifest.json")
     if (
         set(manifest) != {"schema", "files_sha256"}
-        or manifest["schema"] != "creditvintage-sba-manifest-v1"
+        or manifest["schema"] != schema
         or not isinstance(manifest["files_sha256"], dict)
-        or set(manifest["files_sha256"]) != set(SBA_FILES)
+        or set(manifest["files_sha256"]) != set(names)
     ):
         raise DataContractError("SBA manifest inventory differs")
-    for name in SBA_FILES:
+    for name in names:
         if _hash(directory / name) != manifest["files_sha256"][name]:
             raise DataContractError(f"SBA file digest differs: {name}")
+
+
+def check_sba_csv(
+    path: Path,
+    columns: tuple[str, ...],
+    expected_rows: list[dict[str, Any]],
+    *,
+    tolerance: float = 1e-6,
+) -> None:
+    rows = read_csv_rows(path, columns)
+    if len(rows) != len(expected_rows):
+        raise DataContractError(f"SBA {path.name} row count differs")
+    for row, expected in zip(rows, expected_rows, strict=True):
+        for field, value in expected.items():
+            if isinstance(value, float):
+                try:
+                    number = float(row[field])
+                except ValueError as exc:
+                    raise DataContractError(f"SBA {path.name} number invalid") from exc
+                _same(number, value, path.name, tolerance=tolerance)
+            elif row[field] != ("" if value is None else str(value)):
+                raise DataContractError(f"SBA {path.name} identity or count differs")
+
+
+def check_sba_zip(directory: Path, names: tuple[str, ...]) -> None:
+    try:
+        with zipfile.ZipFile(directory / "evidence.zip") as archive:
+            if archive.namelist() != [*names, "manifest.json"]:
+                raise DataContractError("SBA ZIP inventory differs")
+            for entry in archive.infolist():
+                path = directory / entry.filename
+                if (
+                    entry.file_size != path.stat().st_size
+                    or archive.read(entry) != path.read_bytes()
+                ):
+                    raise DataContractError("SBA ZIP content differs")
+    except (zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as exc:
+        raise DataContractError("Invalid SBA evidence ZIP") from exc
+
+
+def verify_sba_benchmark(directory: Path) -> dict[str, Any]:
+    check_sba_runtime()
+    check_sba_manifest(directory, SBA_FILES, "creditvintage-sba-manifest-v1")
     for name in ("protocol.json", "audit.json", "SOURCE.md"):
         if (directory / name).read_bytes() != resource(name):
             raise DataContractError(f"SBA frozen {name} differs")
@@ -478,24 +540,12 @@ def verify_sba_benchmark(directory: Path) -> dict[str, Any]:
         ("year_metrics.csv", "years", YEAR_COLUMNS),
         ("bootstrap.csv", "bootstrap", BOOT_COLUMNS),
     ):
-        rows = read_csv_rows(directory / name, columns)
-        if len(rows) != len(result[key]):
-            raise DataContractError(f"SBA {name} row count differs")
-        for row, expected in zip(rows, result[key], strict=True):
-            for field, value in expected.items():
-                if isinstance(value, float):
-                    try:
-                        number = float(row[field])
-                    except ValueError as exc:
-                        raise DataContractError(f"SBA {name} number invalid") from exc
-                    _same(
-                        number,
-                        value,
-                        name,
-                        tolerance=1e-8 if key in {"predictions", "queue"} else 1e-6,
-                    )
-                elif row[field] != ("" if value is None else str(value)):
-                    raise DataContractError(f"SBA {name} identity or count differs")
+        check_sba_csv(
+            directory / name,
+            columns,
+            result[key],
+            tolerance=1e-8 if key in {"predictions", "queue"} else 1e-6,
+        )
     # Re-render verified stated numbers: small cross-platform fit differences are allowed above.
     report_result = {**result, "summary": summary}
     for name, key, columns in (
@@ -512,19 +562,7 @@ def verify_sba_benchmark(directory: Path) -> dict[str, Any]:
         ]
     if (directory / "index.html").read_text(encoding="utf-8") != render_report(report_result):
         raise DataContractError("SBA HTML differs from verified retained numbers")
-    try:
-        with zipfile.ZipFile(directory / "evidence.zip") as archive:
-            if archive.namelist() != [*SBA_FILES, "manifest.json"]:
-                raise DataContractError("SBA ZIP inventory differs")
-            for entry in archive.infolist():
-                path = directory / entry.filename
-                if (
-                    entry.file_size != path.stat().st_size
-                    or archive.read(entry) != path.read_bytes()
-                ):
-                    raise DataContractError("SBA ZIP content differs")
-    except (zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as exc:
-        raise DataContractError("Invalid SBA evidence ZIP") from exc
+    check_sba_zip(directory, SBA_FILES)
     return {
         "status": "verified",
         "refitted": True,

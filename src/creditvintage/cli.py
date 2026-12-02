@@ -49,6 +49,10 @@ from creditvintage.review_bundle import (
 from creditvintage.reviews import initialize_reviews, record_review, review_status
 from creditvintage.sample import generate, generate_feature_quality
 from creditvintage.sba_credit import verify_sba_benchmark, write_sba_benchmark
+from creditvintage.sba_unemployment import (
+    verify_unemployment_benchmark,
+    write_unemployment_benchmark,
+)
 
 
 def _calendar_date_argument(value: str) -> date:
@@ -114,6 +118,14 @@ def main(argv: list[str] | None = None) -> int:
     sba.add_argument("--out", type=Path, default=Path("outputs/sba-credit"))
     verify_sba = commands.add_parser("verify-sba", help="Refit the frozen SBA time-separated study")
     verify_sba.add_argument("directory", type=Path)
+    unemployment = commands.add_parser(
+        "sba-unemployment", help="Compare SBA models with published unemployment at funding"
+    )
+    unemployment.add_argument("--out", type=Path, default=Path("outputs/sba-unemployment"))
+    verify_unemployment = commands.add_parser(
+        "verify-sba-unemployment", help="Recheck BLS release joins and refit both SBA models"
+    )
+    verify_unemployment.add_argument("directory", type=Path)
     compare = commands.add_parser(
         "benchmark", help="Compare frozen policies at equal review budgets"
     )
@@ -260,6 +272,17 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "verify-sba":
             print(json.dumps(verify_sba_benchmark(args.directory), indent=2))
+            return 0
+        if args.command == "sba-unemployment":
+            summary = write_unemployment_benchmark(args.out)
+            print(
+                json.dumps(
+                    {"out": str(args.out), "test_metrics": summary["test_metrics"]}, indent=2
+                )
+            )
+            return 0
+        if args.command == "verify-sba-unemployment":
+            print(json.dumps(verify_unemployment_benchmark(args.directory), indent=2))
             return 0
         if args.command == "card-benchmark":
             summary = write_card_benchmark(args.out)
