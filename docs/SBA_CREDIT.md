@@ -2,9 +2,10 @@
 
 This is **retrospective funding-cohort validation**, using real reported dates
 and a native outcome. It complements the synthetic event-time pipeline and
-static UCI experiments. It cannot establish historical public availability:
-the final SBA snapshot lacks first-publication times and historical revisions
-of the approval features. No `available_at` fields are invented.
+static UCI experiments. The approval features come from the final SBA
+snapshot, which lacks their first-publication times and historical revisions.
+The [unemployment comparison](SBA_UNEMPLOYMENT.md) adds a macroeconomic
+feature with its own dated BLS releases to these same cohorts.
 
 [Public report](https://dev-belly.github.io/CreditVintage/sba-credit/) ·
 [Frozen source and license](../src/creditvintage/data/sba_credit/SOURCE.md) ·
@@ -160,7 +161,8 @@ describes time-ordered splits and a sample-count gap. This implementation uses
 real calendar maturity gaps and separate calibration, preserving these
 principles without pretending a row gap is a 24-month waiting period.
 
-This is a fixed research case, not a general experiment-management or feature
-platform. The original point-in-time pipeline still uses synthetic publication
-and revision events. Historical revisions and first-publication records would
-be required to combine that contract with independently observed availability.
+This is a fixed research case. The synthetic event pipeline demonstrates
+publication and revision handling. The [unemployment comparison](SBA_UNEMPLOYMENT.md)
+uses observed publication dates for its national macroeconomic series. A
+historical audit of the individual SBA approval fields would require their
+own first-publication and revision records.

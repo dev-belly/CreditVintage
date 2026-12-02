@@ -283,6 +283,15 @@ def check(
         sba_credit["rehashed_false_metric_rejected"] = True
         sba_credit["oversized_metric_rejected"] = True
         sba_credit["damaged_zip_rejected"] = True
+        command("sba-unemployment", "--out", "sba-unemployment")
+        sba_unemployment = command("verify-sba-unemployment", "sba-unemployment")
+        if (
+            sba_unemployment["refitted"] is not True
+            or sba_unemployment["matched_records"] != 35000
+            or sba_unemployment["archived_releases"] != 145
+            or sba_unemployment["test_events"] != 89
+        ):
+            raise ValueError("Installed BLS unemployment study did not replay the frozen cohorts")
         command("benchmark", "--out", "benchmark")
         comparison = command("verify-benchmark", "benchmark")
         command("monitor", "--as-of", "2024-10-01", "--out", "monitor")
@@ -683,6 +692,7 @@ def check(
             "public_credit": public_credit,
             "card_credit": card_credit,
             "sba_credit": sba_credit,
+            "sba_unemployment": sba_unemployment,
             "benchmark": comparison,
             "analysis": analysis,
             "selected_review_cases": selected,
