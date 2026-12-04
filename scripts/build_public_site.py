@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from build_credit_brief import build_brief
+from build_unemployment_page import build_unemployment_page
 
 from creditvintage.artifacts import verify_result
 from creditvintage.benchmark import benchmark, verify_benchmark, write_benchmark
@@ -162,6 +163,7 @@ def build(destination: Path) -> dict[str, Any]:
     write_sba_benchmark(destination / "sba-credit")
     sba_credit = verify_sba_benchmark(destination / "sba-credit")
     sba_brief = build_brief(destination / "sba-credit", destination / "sba-brief")
+    sba_unemployment = build_unemployment_page(destination / "sba-unemployment")
     if not (destination / "index.html").is_file():
         raise ValueError("Site entry page is missing")
     return {
@@ -173,6 +175,7 @@ def build(destination: Path) -> dict[str, Any]:
         "card_credit": card_credit,
         "sba_credit": sba_credit,
         "sba_brief": sba_brief,
+        "sba_unemployment": sba_unemployment,
         "feature_monitor": feature_monitor,
         "feature_quality": feature_quality,
         "feature_check": feature_check,

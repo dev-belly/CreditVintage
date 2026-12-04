@@ -94,6 +94,9 @@ It uses 145 archived BLS releases and records the selected source URL and
 publication date for each of the 35,000 loans. On the 2016–2017 test cohort,
 adding unemployment raised logistic AUC from 0.6723 to 0.6739, raised Brier
 from 0.009011 to 0.009105, and captured the same 26 of 89 events in 1,000 slots.
+The [English report](https://dev-belly.github.io/CreditVintage/sba-unemployment/)
+and [中文报告](https://dev-belly.github.io/CreditVintage/sba-unemployment/zh/)
+show the yearly results, original releases by funding date and downloadable evidence.
 
 From the current source checkout, the [SQLite exercise](docs/SBA_REVIEW_SQL.md)
 fully verifies and refits a saved SBA bundle, then independently recalculates

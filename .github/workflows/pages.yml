@@ -10,6 +10,7 @@ on:
       - "scripts/build_public_site.py"
       - "scripts/capture_sba_layouts.py"
       - "scripts/build_credit_brief.py"
+      - "scripts/build_unemployment_page.py"
       - "scripts/templates/**"
       - "pyproject.toml"
       - ".github/workflows/pages.yml"
@@ -21,6 +22,7 @@ on:
       - "scripts/build_public_site.py"
       - "scripts/capture_sba_layouts.py"
       - "scripts/build_credit_brief.py"
+      - "scripts/build_unemployment_page.py"
       - "scripts/templates/**"
       - "pyproject.toml"
       - ".github/workflows/pages.yml"
@@ -56,9 +58,9 @@ jobs:
           fc-match ':lang=zh-cn'
       - name: Check publishing code
         run: |
-          ruff check scripts/build_public_site.py scripts/build_credit_brief.py scripts/capture_sba_layouts.py
-          ruff format --check scripts/build_public_site.py scripts/build_credit_brief.py scripts/capture_sba_layouts.py
-          mypy scripts/build_public_site.py scripts/build_credit_brief.py
+          ruff check scripts/build_public_site.py scripts/build_credit_brief.py scripts/build_unemployment_page.py scripts/capture_sba_layouts.py
+          ruff format --check scripts/build_public_site.py scripts/build_credit_brief.py scripts/build_unemployment_page.py scripts/capture_sba_layouts.py
+          mypy scripts/build_public_site.py scripts/build_credit_brief.py scripts/build_unemployment_page.py
       - name: Build and verify public evidence
         run: |
           python examples/german_credit.py --verify docs/public-credit-comparison
@@ -104,7 +106,7 @@ jobs:
           path: policy-layout/*.png
           if-no-files-found: error
 
-      - name: Check SBA report and interactive brief in desktop and mobile Chrome
+      - name: Check SBA reports in desktop and mobile Chrome
         run: python scripts/capture_sba_layouts.py
       - name: Retain SBA layout previews
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
