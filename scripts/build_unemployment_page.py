@@ -38,7 +38,12 @@ COPY = {
         "model": "Model",
         "average_precision": "Average precision",
         "metric_guide": "Higher AUC and average precision are better. Lower Brier is better.",
-        "interval": "Combined logistic AUC change and paired 95% interval",
+        "pooled_heading": "2016–2017 combined results",
+        "interval": "Logistic AUC change and paired 95% interval",
+        "includes_zero": "The interval includes zero, so the AUC change remains uncertain.",
+        "excludes_zero": "The interval excludes zero.",
+        "calibration": "Logistic Brier was {base} for the baseline "
+        "and {augmented} for the extension.",
         "budget": "At the combined review budget of {slots} loans, the baseline captures "
         "{base} of {total} charge-offs and the model with unemployment captures {augmented}.",
         "audit": "Which release was available at funding?",
@@ -75,7 +80,11 @@ COPY = {
         "model": "模型",
         "average_precision": "平均精确率",
         "metric_guide": "AUC 和平均精确率越高越好，Brier 分数越低越好。",
-        "interval": "合并测试集的 Logistic AUC 变化及配对 95% 区间",
+        "pooled_heading": "2016–2017 年合并结果",
+        "interval": "Logistic AUC 变化及配对 95% 区间",
+        "includes_zero": "该区间包含 0，AUC 变化的方向仍不确定。",
+        "excludes_zero": "该区间不包含 0。",
+        "calibration": "Logistic 的 Brier 分数从基线的 {base} 变为加入失业率后的 {augmented}。",
         "budget": "在合计 {slots} 个复核名额下，两个 Logistic 模型分别捕获 "
         "{base} 和 {augmented} 笔核销，测试集共 {total} 笔核销。",
         "audit": "放款当天可以使用哪期公告？",
@@ -192,6 +201,10 @@ def build_unemployment_page(destination: Path) -> dict[str, Any]:
                 augmented=budget["captured"]["logistic_bls"],
                 total=pooled["events"],
             )
+            labels["calibration"] = labels["calibration"].format(
+                base=pooled["metrics"]["logistic_base"]["brier"],
+                augmented=pooled["metrics"]["logistic_bls"]["brier"],
+            )
             values = template.substitute(
                 labels,
                 lang=language,
@@ -207,6 +220,9 @@ def build_unemployment_page(destination: Path) -> dict[str, Any]:
                 ),
                 rows="\n".join(rows),
                 auc_interval=f"{auc_delta:+.6f} ({auc_min:+.6f}, {auc_max:+.6f})",
+                interval_result=labels[
+                    "includes_zero" if auc_min <= 0 <= auc_max else "excludes_zero"
+                ],
                 min_date=WINDOWS["train"][0],
                 max_date=WINDOWS["test"][1],
                 example_date=EXAMPLE_DATE,

@@ -166,7 +166,7 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
         **summary["test_by_year"],
     }
     errors: list[str] = []
-    for language, width in (("en", 1440), ("zh-CN", 390), ("zh-CN", 320)):
+    for language, width in (("en", 1440), ("en", 320), ("zh-CN", 390), ("zh-CN", 320)):
         page = browser.new_page(viewport={"width": width, "height": 1100})
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
@@ -182,7 +182,7 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
                         cell = row.locator(f'[data-metric="{name}"]')
                         expect(cell).to_have_text("—" if value is None else f"{value:.6f}")
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
-                raise ValueError("The unemployment report overflows the viewport")
+                raise ValueError(f"The {language} unemployment report overflows at {width}px")
 
             date_input = page.locator("#funding-date")
             for funding, released, month, rate in (
@@ -206,10 +206,34 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
                 page.locator("a[download]").click()
             if pending.value.path().read_bytes() != (directory / "evidence.zip").read_bytes():
                 raise ValueError("The unemployment download differs from the verified evidence ZIP")
+
+            page.locator("#cohort").select_option("2017")
+            date_input.fill("2013-10-23")
+            expect(page).to_have_url(re.compile(r"#year=2017&funded=2013-10-23$"))
+            page.reload()
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(date_input).to_have_value("2013-10-23")
             page.locator("a[hreflang]").click()
             expect(page.locator("html")).to_have_attribute(
                 "lang", "en" if language == "zh-CN" else "zh-CN"
             )
+            expect(page.locator("#records")).to_have_text(f"{cohorts['2017']['records']:,}")
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(date_input).to_have_value("2013-10-23")
+            expect(page.locator("#published")).to_have_text("2013-10-22")
+            page.go_back()
+            expect(page.locator("html")).to_have_attribute("lang", language)
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(date_input).to_have_value("2013-10-23")
+
+            page.evaluate("location.hash = 'year=__proto__&funded=2013-02-29'")
+            expect(page.locator("#cohort")).to_have_value("all")
+            expect(date_input).to_have_value("2013-10-22")
+            expect(page.locator("#published")).to_have_text("2013-09-06")
+            baseline_brier = summary["test_metrics"]["logistic_base"]["brier"]
+            extended_brier = summary["test_metrics"]["logistic_bls"]["brier"]
+            expect(page.locator("#pooled-summary")).to_contain_text(f"{baseline_brier:.6f}")
+            expect(page.locator("#pooled-summary")).to_contain_text(f"{extended_brier:.6f}")
             if errors:
                 raise ValueError(f"Unemployment report JavaScript errors: {errors}")
         finally:
@@ -578,7 +602,7 @@ def capture() -> dict[str, object]:
         "page_overflow": False,
         "screenshots": 10,
         "brief": brief,
-        "unemployment_report_widths": [1440, 390, 320],
+        "unemployment_report_widths": {"en": [1440, 320], "zh-CN": [390, 320]},
         "review_demo_widths": [1440, 390, 320],
         "local_workspace_comparison": True,
         "local_review_reader": True,

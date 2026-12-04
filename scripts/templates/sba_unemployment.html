@@ -24,6 +24,8 @@
     th, td { text-align: right; padding: .65rem .5rem; border-bottom: 1px solid #3b434c; }
     th:first-child { text-align: left; }
     td { white-space: nowrap; }
+    .pooled-summary { border-top: 1px solid #3b434c; margin-top: 1rem; padding-top: .5rem; }
+    .pooled-summary h3 { margin: .45rem 0; font-size: 1.05rem; }
     dl { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
     dt { color: #bfc9d3; font-size: .9rem; }
     dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; }
@@ -32,6 +34,7 @@
     .download { padding: .65rem .85rem; border-radius: 6px; font-weight: 700; text-decoration: none; background: #d7fa73; color: #111319; }
     @media (max-width: 480px) {
       th, td { padding: .55rem .25rem; font-size: .8rem; }
+      th[scope="row"] { overflow-wrap: anywhere; }
     }
   </style>
 </head>
@@ -58,8 +61,12 @@
       </tbody>
     </table>
     <p id="metric-guide">$metric_guide</p>
-    <p>$interval <strong>$auc_interval</strong></p>
-    <p>$budget</p>
+    <div id="pooled-summary" class="pooled-summary">
+      <h3>$pooled_heading</h3>
+      <p>$interval <strong>$auc_interval</strong>. $interval_result</p>
+      <p>$calibration</p>
+      <p>$budget</p>
+    </div>
   </section>
   <section aria-labelledby="release">
     <h2 id="release">$audit</h2>
@@ -94,7 +101,13 @@
   const countFormat = new Intl.NumberFormat(document.documentElement.lang);
   const cohortSelect = document.getElementById("cohort");
   const metricRows = document.querySelectorAll("[data-model]");
-  cohortSelect.addEventListener("change", () => {
+  const fundingDate = document.getElementById("funding-date");
+  const releaseDetails = document.getElementById("release-details");
+  const dateHint = document.getElementById("date-hint");
+  const languageLink = document.querySelector("[hreflang]");
+  const languageUrl = new URL(languageLink.href);
+
+  function renderCohort() {
     const cohort = evidence.cohorts[cohortSelect.value];
     document.getElementById("records").textContent = countFormat.format(cohort.records);
     document.getElementById("events").textContent = countFormat.format(cohort.events);
@@ -103,13 +116,9 @@
         cell.textContent = cohort.metrics[row.dataset.model][cell.dataset.metric];
       }
     }
-  });
-  cohortSelect.disabled = false;
+  }
 
-  const fundingDate = document.getElementById("funding-date");
-  const releaseDetails = document.getElementById("release-details");
-  const dateHint = document.getElementById("date-hint");
-  fundingDate.addEventListener("input", () => {
+  function renderRelease() {
     const release = fundingDate.validity.valid && evidence.releases.findLast(
       entry => entry.released_on < fundingDate.value
     );
@@ -120,8 +129,45 @@
     document.getElementById("published").textContent = release.released_on;
     document.getElementById("published-rate").textContent = release.rate + "%";
     document.getElementById("release-source").href = release.source;
-  });
+  }
+
+  function updateScenario(writeAddress) {
+    renderCohort();
+    renderRelease();
+    const scenario = new URLSearchParams();
+    if (cohortSelect.value !== "all") scenario.set("year", cohortSelect.value);
+    if (fundingDate.validity.valid && fundingDate.value !== fundingDate.defaultValue) {
+      scenario.set("funded", fundingDate.value);
+    }
+    const fragment = scenario.toString();
+    languageUrl.hash = fragment;
+    languageLink.href = languageUrl.href;
+    if (writeAddress && fragment !== location.hash.slice(1)) {
+      const address = new URL(location.href);
+      address.hash = fragment;
+      history.replaceState(history.state, "", address);
+    }
+  }
+
+  function restoreScenario() {
+    const scenario = new URLSearchParams(location.hash.slice(1));
+    const year = scenario.get("year");
+    const date = scenario.get("funded");
+    cohortSelect.value = Object.hasOwn(evidence.cohorts, year) ? year : "all";
+    fundingDate.value = date ?? fundingDate.defaultValue;
+    if (date && (!fundingDate.value || !fundingDate.validity.valid)) {
+      fundingDate.value = fundingDate.defaultValue;
+    }
+    updateScenario(scenario.has("year") || scenario.has("funded"));
+  }
+
+  cohortSelect.addEventListener("change", () => updateScenario(true));
+  fundingDate.addEventListener("input", () => updateScenario(true));
+  window.addEventListener("hashchange", restoreScenario);
+  window.addEventListener("pageshow", restoreScenario);
+  cohortSelect.disabled = false;
   fundingDate.disabled = false;
+  restoreScenario();
 </script>
 </body>
 </html>
