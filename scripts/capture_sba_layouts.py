@@ -266,6 +266,81 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
         page.close()
 
 
+def check_score_compare(browser: Browser, site: Path, destination: Path, base_url: str) -> None:
+    with (site / "sba-credit" / "policy_metrics.csv").open(encoding="utf-8", newline="") as file:
+        policies = {
+            (row["method"], int(row["reviewed"])): int(row["captured"])
+            for row in csv.DictReader(file)
+        }
+    page = browser.new_page(viewport={"width": 1440, "height": 1100})
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(base_url)
+        page.get_by_role("link", name="Compare two risk scores with your own CSV ↗").click()
+        expect(page.locator("#source-summary")).to_contain_text("Synthetic example")
+        expect(page.locator("#a-captured")).to_have_text("2")
+        expect(page.locator("#b-captured")).to_have_text("1")
+        page.locator("#load-sba").click()
+        expect(page.locator("#source-summary")).to_contain_text("10,000 records")
+        expect(page.locator("#slots")).to_have_value("1000")
+        for slots in (500, 1000, 2000):
+            page.locator("#slots").fill(str(slots))
+            page.locator("#slots").press("Tab")
+            expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", slots]))
+            expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", slots]))
+        page.locator("#slots").fill("1000")
+        page.locator("#slots").press("Tab")
+        expect(page.locator("#a-brier")).to_have_text("0.009011")
+        expect(page.locator("#b-brier")).to_have_text("0.008819")
+        page.screenshot(path=str(destination / "score-compare-desktop.png"), full_page=True)
+        with page.expect_download() as pending:
+            page.locator("#download-results").click()
+        downloaded = json.loads(pending.value.path().read_text(encoding="utf-8"))
+        both = set(downloaded["selectedIds"]["a"]) & set(downloaded["selectedIds"]["b"])
+        if downloaded["slots"] != 1000 or len(both) != downloaded["inBoth"]:
+            raise ValueError("The saved comparison differs from the selected SBA lists")
+
+        page.set_viewport_size({"width": 320, "height": 900})
+        page.locator("#lang-zh").click()
+        expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
+        expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
+        expect(page.locator("#slots")).to_have_value("1000")
+        if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+            raise ValueError("The Chinese score comparator overflows a 320 px viewport")
+        page.screenshot(path=str(destination / "score-compare-zh-mobile.png"), full_page=True)
+
+        offline = (site / "score-compare" / "index.html").as_uri()
+        page.goto(offline)
+        requests: list[str] = []
+        page.on("request", lambda request: requests.append(request.url))
+        page.locator("#upload").set_input_files(
+            {
+                "name": "cohort.csv",
+                "mimeType": "text/csv",
+                "buffer": b"record_id,outcome,score_a,score_b\nA,1,0.9,0.1\nB,0,0.8,0.7\n",
+            }
+        )
+        expect(page.locator("#source-summary")).to_contain_text("cohort.csv")
+        expect(page.locator("#a-captured")).to_have_text("1")
+        expect(page.locator("#b-captured")).to_have_text("0")
+        page.locator("#upload").set_input_files(
+            {
+                "name": "invalid.csv",
+                "mimeType": "text/csv",
+                "buffer": b"record_id,outcome,score_a,score_b\nA,2,.9,.1\n",
+            }
+        )
+        expect(page.locator("#notice")).to_contain_text("Line 2")
+        expect(page.locator("#source-summary")).to_contain_text("cohort.csv")
+        if requests:
+            raise ValueError("Opening a local CSV triggered a network request")
+        if errors:
+            raise ValueError(f"Score comparator JavaScript errors: {errors}")
+    finally:
+        page.close()
+
+
 def check_comparison_receipt(page: Page, comparison: dict[str, Any]) -> None:
     with page.expect_download() as pending:
         page.get_by_role("button", name="Download comparison receipt").click()
@@ -612,6 +687,7 @@ def capture() -> dict[str, object]:
                     for locale in ("zh-CN", "en")
                 }
                 check_unemployment(browser, root / "_site", base_url)
+                check_score_compare(browser, root / "_site", destination, base_url)
                 check_review_demo(browser, destination, base_url)
             finally:
                 server.shutdown()
@@ -626,9 +702,10 @@ def capture() -> dict[str, object]:
         "models": 3,
         "metric_cells": 9,
         "page_overflow": False,
-        "screenshots": 10,
+        "screenshots": 12,
         "brief": brief,
         "unemployment_report_widths": {"en": [1440, 320], "zh-CN": [390, 320]},
+        "score_comparison_offline_and_sba": True,
         "review_demo_widths": [1440, 390, 320],
         "local_workspace_comparison": True,
         "local_review_reader": True,

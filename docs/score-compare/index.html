@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare two sets of risk scores at the same review budget. Load an SBA study or open your own CSV locally and export the results.">
+  <title>Compare risk scores · CreditVintage</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="compare.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <nav aria-label="CreditVintage">
+    <a class="brand" href="../index.html">CreditVintage</a>
+    <div class="nav-links">
+      <a href="../sba-brief/en/" id="study-link" data-copy="study">SBA study</a>
+      <a href="https://github.com/dev-belly/CreditVintage">GitHub</a>
+      <a href="#en" lang="en" id="lang-en" aria-current="true">English</a>
+      <a href="#zh" lang="zh-CN" id="lang-zh">简体中文</a>
+    </div>
+  </nav>
+
+  <header>
+    <h1 data-copy="title">Compare two risk scores at one review budget</h1>
+    <p class="lead" data-copy="lead">See how many recorded outcomes each ranking finds and which records both review lists include. Try 10,000 held-out SBA loans or open your own CSV in this browser.</p>
+  </header>
+
+  <noscript><p>Enable JavaScript to run the comparison in this browser.</p></noscript>
+  <div id="workspace" hidden>
+    <section class="source-card" aria-labelledby="source-title">
+      <div>
+        <h2 id="source-title" data-copy="cohort">Data source</h2>
+        <p id="source-summary"></p>
+      </div>
+      <div class="actions">
+        <button id="load-sba" type="button" class="primary" data-copy="sba">Load the SBA study</button>
+        <button id="load-example" type="button" data-copy="example">Reset to synthetic example</button>
+      </div>
+      <div class="upload-row">
+        <div>
+          <label for="upload" data-copy="upload">Open your CSV</label>
+          <input type="file" id="upload" accept=".csv,text/csv" aria-describedby="upload-help">
+        </div>
+        <button id="download-example" type="button" class="link-button" data-copy="template">Download a sample CSV</button>
+      </div>
+      <p id="upload-help" class="muted" data-copy="uploadHelp">Your CSV stays in this browser.</p>
+      <details>
+        <summary data-copy="columns">CSV columns and ranking rules</summary>
+        <p><code>record_id,outcome,score_a,score_b</code></p>
+        <p data-copy="contract">Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. Tied scores are ordered by record ID.</p>
+      </details>
+      <p id="notice" role="status" class="notice" hidden></p>
+    </section>
+
+    <section class="budget-panel" aria-labelledby="budget-title">
+      <div>
+        <h2 id="budget-title" data-copy="budget">Review budget</h2>
+        <p id="budget-summary"></p>
+      </div>
+      <label class="number-label" for="slots" data-copy="slots">Slots per model</label>
+      <input id="slots" type="number" min="1" step="1" inputmode="numeric">
+      <label class="range-label" for="budget-range" data-copy="slots">Slots per model</label>
+      <input id="budget-range" type="range" min="1" step="1">
+    </section>
+
+    <section class="result-grid" id="results" aria-label="Score results">
+      <article class="model" id="model-a">
+        <h2 data-model="a"></h2>
+        <p class="capture"><strong id="a-captured"></strong><span id="a-denominator"></span></p>
+        <meter id="a-meter" min="0" max="1" value="0" aria-labelledby="a-rate-label"></meter>
+        <dl>
+          <div><dt id="a-rate-label" data-copy="captureRate">Outcome capture rate</dt><dd id="a-rate"></dd></div>
+          <div><dt data-copy="precision">Precision in the review list</dt><dd id="a-precision"></dd></div>
+          <div><dt data-copy="brier">Brier score</dt><dd id="a-brier"></dd></div>
+        </dl>
+      </article>
+      <article class="model" id="model-b">
+        <h2 data-model="b"></h2>
+        <p class="capture"><strong id="b-captured"></strong><span id="b-denominator"></span></p>
+        <meter id="b-meter" min="0" max="1" value="0" aria-labelledby="b-rate-label"></meter>
+        <dl>
+          <div><dt id="b-rate-label" data-copy="captureRate">Outcome capture rate</dt><dd id="b-rate"></dd></div>
+          <div><dt data-copy="precision">Precision in the review list</dt><dd id="b-precision"></dd></div>
+          <div><dt data-copy="brier">Brier score</dt><dd id="b-brier"></dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section class="overlap-card" aria-labelledby="overlap-title">
+      <h2 id="overlap-title" data-copy="overlap">Review-list overlap</h2>
+      <dl class="overlap">
+        <div><dt data-copy="both">In both lists</dt><dd id="both"></dd></div>
+        <div><dt id="only-a-label"></dt><dd id="only-a"></dd></div>
+        <div><dt id="only-b-label"></dt><dd id="only-b"></dd></div>
+      </dl>
+      <button id="download-results" type="button" data-copy="export">Export comparison JSON</button>
+      <p class="muted" data-copy="exportHelp">The download includes the counts, the ranking rule, and the selected record IDs.</p>
+    </section>
+    <p class="footnote" data-copy="metricsHelp">Capture uses all observed outcomes as its denominator. Precision uses the review list. Brier is the average squared probability error over the full cohort.</p>
+  </div>
+</main>
+</body>
+</html>

@@ -105,6 +105,17 @@ labels out of ranking, makes tie ordering explicit and distinguishes 26/1,000
 precision from 26/89 event capture. The example needs its repository Python
 and SQL files from a source checkout or the source archive.
 
+### Compare predictions from your own cohort
+
+Open the [browser score comparator](https://dev-belly.github.io/CreditVintage/score-compare/)
+([中文](https://dev-belly.github.io/CreditVintage/score-compare/#zh)). Load the frozen SBA
+predictions or open a CSV with `record_id,outcome,score_a,score_b`. The browser applies the
+same review budget to both rankings and reports event capture, precision, Brier scores,
+and how many records the two lists have in common. Export the full comparison as JSON
+to inspect the selected IDs. Your CSV is processed on your device.
+
+From a checkout, open `docs/score-compare/index.html` for the synthetic example and local
+CSV support. The hosted version can also load the published SBA cohort.
 
 The larger [UCI credit-card experiment](docs/CARD_CREDIT.md) uses **30,000
 observed records**, five frozen 18,000/6,000/6,000 train/calibration/test splits,
