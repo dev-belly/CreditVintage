@@ -234,10 +234,36 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
             extended_brier = summary["test_metrics"]["logistic_bls"]["brier"]
             expect(page.locator("#pooled-summary")).to_contain_text(f"{baseline_brier:.6f}")
             expect(page.locator("#pooled-summary")).to_contain_text(f"{extended_brier:.6f}")
+            if width == 320:
+                page.add_style_tag(content=":root { font-size: 200%; }")
+                if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                    raise ValueError(f"The {language} report overflows at 200% text size")
+                metrics = page.locator("#metric-table")
+                if metrics.evaluate("element => element.scrollWidth > element.clientWidth"):
+                    metrics.focus()
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function(
+                        "element => element.scrollLeft > 0", arg=metrics.element_handle()
+                    )
             if errors:
                 raise ValueError(f"Unemployment report JavaScript errors: {errors}")
         finally:
             page.close()
+
+    page = browser.new_page()
+    try:
+        local_page = (directory / "index.html").resolve().as_uri()
+        page.goto(local_page + "#year=2017&funded=2013-10-23")
+        for language in ("zh-CN", "en"):
+            page.locator("a[hreflang]").click()
+            expect(page.locator("html")).to_have_attribute("lang", language)
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(page.locator("#funding-date")).to_have_value("2013-10-23")
+            expect(page.locator("#published")).to_have_text("2013-10-22")
+        page.locator("header nav a").first.click()
+        expect(page).to_have_url((site / "index.html").resolve().as_uri())
+    finally:
+        page.close()
 
 
 def check_comparison_receipt(page: Page, comparison: dict[str, Any]) -> None:

@@ -8,7 +8,7 @@
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111319; color: #f1f0e9; }
     * { box-sizing: border-box; }
     body { margin: 0; line-height: 1.55; }
-    main { width: min(calc(100% - 2rem), 54rem); margin: auto; padding: clamp(1.25rem, 5vw, 3rem) 0; }
+    main { width: min(calc(100% - 2rem), 54rem); margin: auto; padding: clamp(1.25rem, 5vw, 3rem) 0; overflow-wrap: anywhere; }
     nav { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: .75rem; }
     a { color: #d7fa73; text-underline-offset: .22em; }
     :focus-visible { outline: 2px solid #d7fa73; outline-offset: 4px; }
@@ -20,6 +20,7 @@
     section { margin: 1.25rem 0; border: 1px solid #3b434c; border-radius: 12px; background: #1b1e25; padding: clamp(.75rem, 3vw, 1.5rem); }
     label { display: block; margin-top: .9rem; font-weight: 650; }
     select, input { display: block; width: min(100%, 15rem); font: inherit; color: inherit; background: #111319; border: 1px solid #6c7785; border-radius: 6px; min-height: 44px; padding: .4rem .6rem; margin-top: .3rem; }
+    .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th, td { text-align: right; padding: .65rem .5rem; border-bottom: 1px solid #3b434c; }
     th:first-child { text-align: left; }
@@ -54,12 +55,14 @@
     <label for="cohort">$cohort_label</label>
     <select id="cohort" disabled><option value="all">$pooled</option>$years</select>
     <p aria-live="polite"><span id="records">$records</span> $loans · <span id="events">$chargeoffs</span> $events</p>
-    <table aria-labelledby="comparison" aria-describedby="metric-guide">
-      <thead><tr><th scope="col">$model</th><th scope="col">AUC</th><th scope="col"><abbr title="$average_precision">AP</abbr></th><th scope="col">Brier</th></tr></thead>
-      <tbody>
-        $rows
-      </tbody>
-    </table>
+    <div id="metric-table" class="table-scroll" role="region" aria-labelledby="comparison" tabindex="0">
+      <table aria-labelledby="comparison" aria-describedby="metric-guide">
+        <thead><tr><th scope="col">$model</th><th scope="col">AUC</th><th scope="col"><abbr title="$average_precision">AP</abbr></th><th scope="col">Brier</th></tr></thead>
+        <tbody>
+          $rows
+        </tbody>
+      </table>
+    </div>
     <p id="metric-guide">$metric_guide</p>
     <div id="pooled-summary" class="pooled-summary">
       <h3>$pooled_heading</h3>

@@ -209,10 +209,10 @@ def build_unemployment_page(destination: Path) -> dict[str, Any]:
                 labels,
                 lang=language,
                 other_language="zh-CN" if is_english else "en",
-                other_path="zh/" if is_english else "../",
+                other_path="zh/index.html" if is_english else "../index.html",
                 evidence_path=prefix + "evidence.zip",
                 summary_path=prefix + "summary.json",
-                home_path="../" if is_english else "../../",
+                home_path="../index.html" if is_english else "../../index.html",
                 records=f"{pooled['records']:,}",
                 chargeoffs=pooled["events"],
                 years="".join(
