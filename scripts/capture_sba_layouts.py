@@ -158,6 +158,114 @@ def check_brief(
     }
 
 
+def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
+    directory = site / "sba-unemployment"
+    summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
+    cohorts = {
+        "all": {**summary["cohorts"]["test"], "metrics": summary["test_metrics"]},
+        **summary["test_by_year"],
+    }
+    errors: list[str] = []
+    for language, width in (("en", 1440), ("en", 320), ("zh-CN", 390), ("zh-CN", 320)):
+        page = browser.new_page(viewport={"width": width, "height": 1100})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(base_url + "/sba-unemployment/" + ("zh/" if language == "zh-CN" else ""))
+            expect(page.locator("html")).to_have_attribute("lang", language)
+            for year, expected in cohorts.items():
+                page.locator("#cohort").select_option(year)
+                expect(page.locator("#records")).to_have_text(f"{expected['records']:,}")
+                expect(page.locator("#events")).to_have_text(str(expected["events"]))
+                for model, scores in expected["metrics"].items():
+                    row = page.locator(f'[data-model="{model}"]')
+                    for name, value in scores.items():
+                        cell = row.locator(f'[data-metric="{name}"]')
+                        expect(cell).to_have_text("—" if value is None else f"{value:.6f}")
+            if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                raise ValueError(f"The {language} unemployment report overflows at {width}px")
+
+            date_input = page.locator("#funding-date")
+            for funding, released, month, rate in (
+                ("2013-10-23", "2013-10-22", "2013-09", "7.2%"),
+                ("2013-10-22", "2013-09-06", "2013-08", "7.3%"),
+            ):
+                date_input.fill(funding)
+                expect(page.locator("#published")).to_have_text(released)
+                expect(page.locator("#observation-month")).to_have_text(month)
+                expect(page.locator("#published-rate")).to_have_text(rate)
+                year, release_month, day = released.split("-")
+                expect(page.locator("#release-source")).to_have_attribute(
+                    "href",
+                    f"https://www.bls.gov/news.release/archives/empsit_{release_month}{day}{year}.htm",
+                )
+            date_input.fill("")
+            expect(page.locator("#date-hint")).to_be_visible()
+            expect(page.locator("#release-source")).to_be_hidden()
+
+            with page.expect_download() as pending:
+                page.locator("a[download]").click()
+            if pending.value.path().read_bytes() != (directory / "evidence.zip").read_bytes():
+                raise ValueError("The unemployment download differs from the verified evidence ZIP")
+
+            page.locator("#cohort").select_option("2017")
+            date_input.fill("2013-10-23")
+            expect(page).to_have_url(re.compile(r"#year=2017&funded=2013-10-23$"))
+            page.reload()
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(date_input).to_have_value("2013-10-23")
+            page.locator("a[hreflang]").click()
+            expect(page.locator("html")).to_have_attribute(
+                "lang", "en" if language == "zh-CN" else "zh-CN"
+            )
+            expect(page.locator("#records")).to_have_text(f"{cohorts['2017']['records']:,}")
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(date_input).to_have_value("2013-10-23")
+            expect(page.locator("#published")).to_have_text("2013-10-22")
+            page.go_back()
+            expect(page.locator("html")).to_have_attribute("lang", language)
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(date_input).to_have_value("2013-10-23")
+
+            page.evaluate("location.hash = 'year=__proto__&funded=2013-02-29'")
+            expect(page.locator("#cohort")).to_have_value("all")
+            expect(date_input).to_have_value("2013-10-22")
+            expect(page.locator("#published")).to_have_text("2013-09-06")
+            baseline_brier = summary["test_metrics"]["logistic_base"]["brier"]
+            extended_brier = summary["test_metrics"]["logistic_bls"]["brier"]
+            expect(page.locator("#pooled-summary")).to_contain_text(f"{baseline_brier:.6f}")
+            expect(page.locator("#pooled-summary")).to_contain_text(f"{extended_brier:.6f}")
+            if width == 320:
+                page.add_style_tag(content=":root { font-size: 200%; }")
+                if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                    raise ValueError(f"The {language} report overflows at 200% text size")
+                metrics = page.locator("#metric-table")
+                if metrics.evaluate("element => element.scrollWidth > element.clientWidth"):
+                    metrics.focus()
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function(
+                        "element => element.scrollLeft > 0", arg=metrics.element_handle()
+                    )
+            if errors:
+                raise ValueError(f"Unemployment report JavaScript errors: {errors}")
+        finally:
+            page.close()
+
+    page = browser.new_page()
+    try:
+        local_page = (directory / "index.html").resolve().as_uri()
+        page.goto(local_page + "#year=2017&funded=2013-10-23")
+        for language in ("zh-CN", "en"):
+            page.locator("a[hreflang]").click()
+            expect(page.locator("html")).to_have_attribute("lang", language)
+            expect(page.locator("#cohort")).to_have_value("2017")
+            expect(page.locator("#funding-date")).to_have_value("2013-10-23")
+            expect(page.locator("#published")).to_have_text("2013-10-22")
+        page.locator("header nav a").first.click()
+        expect(page).to_have_url((site / "index.html").resolve().as_uri())
+    finally:
+        page.close()
+
+
 def check_comparison_receipt(page: Page, comparison: dict[str, Any]) -> None:
     with page.expect_download() as pending:
         page.get_by_role("button", name="Download comparison receipt").click()
@@ -503,6 +611,7 @@ def capture() -> dict[str, object]:
                     locale: check_brief(browser, root, destination, locale, base_url)
                     for locale in ("zh-CN", "en")
                 }
+                check_unemployment(browser, root / "_site", base_url)
                 check_review_demo(browser, destination, base_url)
             finally:
                 server.shutdown()
@@ -519,6 +628,7 @@ def capture() -> dict[str, object]:
         "page_overflow": False,
         "screenshots": 10,
         "brief": brief,
+        "unemployment_report_widths": {"en": [1440, 320], "zh-CN": [390, 320]},
         "review_demo_widths": [1440, 390, 320],
         "local_workspace_comparison": True,
         "local_review_reader": True,

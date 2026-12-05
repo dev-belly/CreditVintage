@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title · CreditVintage</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111319; color: #f1f0e9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.55; }
+    main { width: min(calc(100% - 2rem), 54rem); margin: auto; padding: clamp(1.25rem, 5vw, 3rem) 0; overflow-wrap: anywhere; }
+    nav { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    a { color: #d7fa73; text-underline-offset: .22em; }
+    :focus-visible { outline: 2px solid #d7fa73; outline-offset: 4px; }
+    h1 { max-width: 18ch; font-size: clamp(1.9rem, 6vw, 3.75rem); line-height: 1.12; margin: 1.5rem 0 .9rem; }
+    html[lang="zh-CN"] h1 { max-width: 26ch; }
+    h2 { font-size: clamp(1.3rem, 4vw, 1.65rem); line-height: 1.25; margin: 0 0 .75rem; }
+    p { color: #bfc9d3; margin: .65rem 0; }
+    .intro { max-width: 58ch; font-size: 1.05rem; }
+    section { margin: 1.25rem 0; border: 1px solid #3b434c; border-radius: 12px; background: #1b1e25; padding: clamp(.75rem, 3vw, 1.5rem); }
+    label { display: block; margin-top: .9rem; font-weight: 650; }
+    select, input { display: block; width: min(100%, 15rem); font: inherit; color: inherit; background: #111319; border: 1px solid #6c7785; border-radius: 6px; min-height: 44px; padding: .4rem .6rem; margin-top: .3rem; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { text-align: right; padding: .65rem .5rem; border-bottom: 1px solid #3b434c; }
+    th:first-child { text-align: left; }
+    td { white-space: nowrap; }
+    .pooled-summary { border-top: 1px solid #3b434c; margin-top: 1rem; padding-top: .5rem; }
+    .pooled-summary h3 { margin: .45rem 0; font-size: 1.05rem; }
+    dl { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+    dt { color: #bfc9d3; font-size: .9rem; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; }
+    footer { border-top: 1px solid #3b434c; padding-top: 1.25rem; }
+    .evidence { justify-content: flex-start; }
+    .download { padding: .65rem .85rem; border-radius: 6px; font-weight: 700; text-decoration: none; background: #d7fa73; color: #111319; }
+    @media (max-width: 480px) {
+      th, td { padding: .55rem .25rem; font-size: .8rem; }
+      th[scope="row"] { overflow-wrap: anywhere; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <nav aria-label="CreditVintage">
+      <a href="$home_path">$back</a>
+      <a href="$other_path" lang="$other_language" hreflang="$other_language">$language</a>
+    </nav>
+    <h1>$title</h1>
+    <p class="intro">$lead</p>
+  </header>
+  <noscript><p>$offline</p></noscript>
+  <section aria-labelledby="comparison">
+    <h2 id="comparison">$comparison</h2>
+    <label for="cohort">$cohort_label</label>
+    <select id="cohort" disabled><option value="all">$pooled</option>$years</select>
+    <p aria-live="polite"><span id="records">$records</span> $loans · <span id="events">$chargeoffs</span> $events</p>
+    <div id="metric-table" class="table-scroll" role="region" aria-labelledby="comparison" tabindex="0">
+      <table aria-labelledby="comparison" aria-describedby="metric-guide">
+        <thead><tr><th scope="col">$model</th><th scope="col">AUC</th><th scope="col"><abbr title="$average_precision">AP</abbr></th><th scope="col">Brier</th></tr></thead>
+        <tbody>
+          $rows
+        </tbody>
+      </table>
+    </div>
+    <p id="metric-guide">$metric_guide</p>
+    <div id="pooled-summary" class="pooled-summary">
+      <h3>$pooled_heading</h3>
+      <p>$interval <strong>$auc_interval</strong>. $interval_result</p>
+      <p>$calibration</p>
+      <p>$budget</p>
+    </div>
+  </section>
+  <section aria-labelledby="release">
+    <h2 id="release">$audit</h2>
+    <p id="release-rule">$rule</p>
+    <label for="funding-date">$date_label</label>
+    <input type="date" id="funding-date" value="$example_date" min="$min_date" max="$max_date" aria-describedby="release-rule" disabled>
+    <div aria-live="polite">
+      <p id="date-hint" hidden>$invalid</p>
+      <div id="release-details">
+        <dl>
+          <div><dt>$month</dt><dd id="observation-month">$example_month</dd></div>
+          <div><dt>$published</dt><dd id="published">$example_release</dd></div>
+          <div><dt>$rate</dt><dd id="published-rate">$example_rate%</dd></div>
+        </dl>
+        <a id="release-source" href="$example_source">$source</a>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <nav class="evidence" aria-label="$evidence">
+      <a class="download" href="$evidence_path" download="evidence.zip">$download</a>
+      <a href="$summary_path">$summary</a>
+      <a href="https://github.com/dev-belly/CreditVintage/blob/main/docs/SBA_UNEMPLOYMENT.md">$methods</a>
+    </nav>
+    <p>$coverage</p>
+    <p>$scope</p>
+  </footer>
+</main>
+<script id="evidence-data" type="application/json">$payload</script>
+<script>
+  const evidence = JSON.parse(document.getElementById("evidence-data").textContent);
+  const countFormat = new Intl.NumberFormat(document.documentElement.lang);
+  const cohortSelect = document.getElementById("cohort");
+  const metricRows = document.querySelectorAll("[data-model]");
+  const fundingDate = document.getElementById("funding-date");
+  const releaseDetails = document.getElementById("release-details");
+  const dateHint = document.getElementById("date-hint");
+  const languageLink = document.querySelector("[hreflang]");
+  const languageUrl = new URL(languageLink.href);
+
+  function renderCohort() {
+    const cohort = evidence.cohorts[cohortSelect.value];
+    document.getElementById("records").textContent = countFormat.format(cohort.records);
+    document.getElementById("events").textContent = countFormat.format(cohort.events);
+    for (const row of metricRows) {
+      for (const cell of row.querySelectorAll("[data-metric]")) {
+        cell.textContent = cohort.metrics[row.dataset.model][cell.dataset.metric];
+      }
+    }
+  }
+
+  function renderRelease() {
+    const release = fundingDate.validity.valid && evidence.releases.findLast(
+      entry => entry.released_on < fundingDate.value
+    );
+    releaseDetails.hidden = !release;
+    dateHint.hidden = Boolean(release);
+    if (!release) return;
+    document.getElementById("observation-month").textContent = release.month_end.slice(0, 7);
+    document.getElementById("published").textContent = release.released_on;
+    document.getElementById("published-rate").textContent = release.rate + "%";
+    document.getElementById("release-source").href = release.source;
+  }
+
+  function updateScenario(writeAddress) {
+    renderCohort();
+    renderRelease();
+    const scenario = new URLSearchParams();
+    if (cohortSelect.value !== "all") scenario.set("year", cohortSelect.value);
+    if (fundingDate.validity.valid && fundingDate.value !== fundingDate.defaultValue) {
+      scenario.set("funded", fundingDate.value);
+    }
+    const fragment = scenario.toString();
+    languageUrl.hash = fragment;
+    languageLink.href = languageUrl.href;
+    if (writeAddress && fragment !== location.hash.slice(1)) {
+      const address = new URL(location.href);
+      address.hash = fragment;
+      history.replaceState(history.state, "", address);
+    }
+  }
+
+  function restoreScenario() {
+    const scenario = new URLSearchParams(location.hash.slice(1));
+    const year = scenario.get("year");
+    const date = scenario.get("funded");
+    cohortSelect.value = Object.hasOwn(evidence.cohorts, year) ? year : "all";
+    fundingDate.value = date ?? fundingDate.defaultValue;
+    if (date && (!fundingDate.value || !fundingDate.validity.valid)) {
+      fundingDate.value = fundingDate.defaultValue;
+    }
+    updateScenario(scenario.has("year") || scenario.has("funded"));
+  }
+
+  cohortSelect.addEventListener("change", () => updateScenario(true));
+  fundingDate.addEventListener("input", () => updateScenario(true));
+  window.addEventListener("hashchange", restoreScenario);
+  window.addEventListener("pageshow", restoreScenario);
+  cohortSelect.disabled = false;
+  fundingDate.disabled = false;
+  restoreScenario();
+</script>
+</body>
+</html>
