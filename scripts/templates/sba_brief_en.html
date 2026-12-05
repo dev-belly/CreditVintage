@@ -1,5 +1,5 @@
 <main>
-  <nav aria-label="Main navigation"><a class="brand" href="../../">CreditVintage ↗</a><div class="nav-links"><a data-language-link href="../#capacity=10" lang="zh-CN" hreflang="zh-CN">中文</a><a href="../../sba-credit/">Full study</a><a href="#evidence">Results &amp; code</a><a href="https://github.com/dev-belly/dev-belly/blob/main/FOR_RECRUITERS.md">Author / internships</a></div></nav>
+  <nav aria-label="Main navigation"><a class="brand" href="../../">CreditVintage ↗</a><div class="nav-links"><a data-language-link href="../#capacity=10" lang="zh-CN" hreflang="zh-CN">中文</a><a href="../../sba-credit/">Full study</a><a href="#evidence">Results &amp; code</a><a href="https://github.com/dev-belly/CreditVintage">GitHub</a></div></nav>
   <header>
     <p class="eyebrow">2-minute case / observed SBA loans</p>
     <h1>Same review budget.<br>Different results.</h1>
@@ -14,7 +14,12 @@
     <div class="result-grid" id="result-cards">@@RESULT_CARDS@@</div>
     <div class="explanation"><p id="denominator-explanation">@@INITIAL_EXPLANATION@@</p></div>
     <p class="scope">These are historical event concentrations, not prevented losses. All three capacities were fixed in the research protocol. Switching reads verified results; it does not refit a model or choose a deployment threshold. Constant-score ties use record ID, so that list is an arbitrary ordering.</p>
-    <div class="share-wrap"><button id="copy-scenario" class="share" type="button" disabled>Copy this comparison link</button><span id="share-status" role="status"></span></div>
+    <div class="share-wrap">
+      <button id="copy-scenario" class="share" type="button" disabled>Copy this comparison link</button>
+      <button id="copy-result" class="share" type="button" disabled>Copy result and demo link</button>
+      <span id="share-status" role="status"></span>
+    </div>
+    <textarea id="share-result" aria-label="Result and demo link" rows="4" readonly hidden></textarea>
     <noscript><p>JavaScript is disabled. The cards show 10% capacity; the complete table below retains all nine comparisons.</p></noscript>
   </section>
   <section class="reading-grid section" aria-label="Interpreting the results and dates">
@@ -32,5 +37,5 @@ python -m creditvintage verify-sba outputs/sba-credit</pre>
     <p class="muted">Choose a new output directory. Successful verification reports <code>status: verified</code> and <code>refitted: true</code>: internal consistency under this implementation, not independent adoption or business benefit.</p>
     <div class="actions"><a class="button" href="../../sba-credit/">Read the full report</a><a class="button secondary" href="../../sba-credit/evidence.zip">Download complete evidence ZIP</a><a href="https://github.com/dev-belly/CreditVintage/blob/main/docs/SBA_CREDIT.md">Method, sources &amp; limits</a></div>
   </section>
-  <footer><p>CreditVintage · Public research by dev-belly. Source: <a href="https://data.sba.gov/dataset/7a-504-foia">U.S. SBA 7(a) &amp; 504 FOIA</a>, 2026-06-30 snapshot. No SBA endorsement.</p><p>If this reproducible analysis is useful, <a href="https://github.com/dev-belly/CreditVintage">Star CreditVintage</a> or <a href="https://github.com/dev-belly">follow the next project</a>.</p><p class="digest">Fixed-capacity CSV SHA256: <code>@@POLICY_SHA@@</code></p></footer>
+  <footer><p>CreditVintage · Public research by <a href="https://github.com/dev-belly/dev-belly/blob/main/FOR_RECRUITERS.md">dev-belly</a>. Source: <a href="https://data.sba.gov/dataset/7a-504-foia">U.S. SBA 7(a) &amp; 504 FOIA</a>, 2026-06-30 snapshot. No SBA endorsement.</p><p>If this reproducible analysis is useful, <a href="https://github.com/dev-belly/CreditVintage">Star CreditVintage</a> or <a href="https://github.com/dev-belly">follow the next project</a>.</p><p class="digest">Fixed-capacity CSV SHA256: <code>@@POLICY_SHA@@</code></p></footer>
 </main>
