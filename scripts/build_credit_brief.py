@@ -43,6 +43,14 @@ COPY = {
         ),
         "copied": "链接已复制。只包含固定容量，不包含个人数据。",
         "copy_fallback": "请复制地址栏链接，当前容量已保存在链接中。",
+        "share_result": (
+            "CreditVintage 回测了 {source_records} 笔真实 SBA 贷款。"
+            "在 {test_records} 笔独立测试贷款中，每种模型复核 {reviewed} 笔。"
+            "原始 Logistic 捕获 {raw}/{events} 笔记录核销，"
+            "独立保序校准捕获 {calibrated}/{events} 笔。\n\n{url}"
+        ),
+        "result_copied": "当前结果和演示链接已复制。",
+        "result_fallback": "请复制下方的结果和演示链接。",
     },
     "en": {
         "title": "Same review budget. Different results. · CreditVintage",
@@ -63,6 +71,13 @@ COPY = {
         ),
         "copied": "Link copied. It contains only the fixed capacity, no personal data.",
         "copy_fallback": "Copy the address-bar link; it now preserves this capacity.",
+        "share_result": (
+            "CreditVintage studied {source_records} observed SBA loans. In the {test_records}-loan "
+            "holdout, each model reviewed {reviewed} loans. Raw Logistic captured {raw}/{events} "
+            "recorded charge-offs and independent isotonic captured {calibrated}/{events}.\n\n{url}"
+        ),
+        "result_copied": "Result and demo link copied.",
+        "result_fallback": "Copy the result and demo link below.",
     },
 }
 

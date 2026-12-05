@@ -53,6 +53,7 @@
     .share { color: var(--teal); background: transparent; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 4px; font-size: 13px; }
     .share-wrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 15px; }
     #share-status { color: var(--muted); font-size: 12px; }
+    #share-result { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: #f5f8f2; color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }
     .section { margin-top: 34px; }
     .reading-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
     .reading-grid article { border-top: 1px solid var(--line); padding-top: 20px; min-width: 0; }
@@ -88,6 +89,8 @@
   const copy = JSON.parse(document.getElementById("ui-copy").textContent);
   const message = (key, values = {}) => copy[key].replace(/\{([a-z_]+)\}/g, (_, name) => values[name]);
   const buttons = [...document.querySelectorAll("button[data-capacity]")];
+  const shareStatus = document.getElementById("share-status");
+  const shareResult = document.getElementById("share-result");
   const whole = value => value.toLocaleString("en-US");
   const percent = (numerator, denominator) => `${(100 * numerator / denominator).toFixed(2)}%`;
   let current = 10;
@@ -95,7 +98,8 @@
   function render(capacity, writeHash) {
     current = capacity;
     copyAttempt += 1;
-    document.getElementById("share-status").textContent = "";
+    shareStatus.textContent = "";
+    shareResult.hidden = true;
     buttons.forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.capacity) === capacity)));
     for (const card of document.querySelectorAll(".result-card")) {
       const row = study.policies.find(item => item.method === card.dataset.method && item.capacity_percent === capacity);
@@ -121,23 +125,53 @@
   buttons.forEach(button => button.addEventListener("click", () => render(Number(button.dataset.capacity), true)));
   window.addEventListener("hashchange", fromHash);
   const copyButton = document.getElementById("copy-scenario");
-  copyButton.addEventListener("click", async () => {
+  const resultButton = document.getElementById("copy-result");
+
+  async function shareSelection(copyResult) {
     const attempt = ++copyAttempt;
-    const scenario = new URL(location.href);
+    shareStatus.textContent = "";
+    shareResult.hidden = true;
+    const baseUrl = copyResult ? document.querySelector('link[rel="canonical"]').href : location.href;
+    const scenario = new URL(baseUrl);
     scenario.hash = `capacity=${current}`;
+    let text = scenario.href;
+    if (copyResult) {
+      const raw = study.policies.find(row => row.method === "logistic" && row.capacity_percent === current);
+      const calibrated = study.policies.find(row => row.method === "isotonic" && row.capacity_percent === current);
+      text = message("share_result", {
+        source_records: whole(study.source_records),
+        test_records: whole(study.test_records),
+        reviewed: whole(raw.reviewed),
+        raw: raw.captured,
+        calibrated: calibrated.captured,
+        events: raw.total_events,
+        url: scenario.href,
+      });
+    }
     try {
-      await navigator.clipboard.writeText(scenario.href);
-      if (attempt === copyAttempt) document.getElementById("share-status").textContent = message("copied");
+      await navigator.clipboard.writeText(text);
+      if (attempt === copyAttempt) shareStatus.textContent = message(copyResult ? "result_copied" : "copied");
     } catch {
-      if (attempt === copyAttempt) {
+      if (attempt !== copyAttempt) return;
+      if (copyResult) {
+        shareResult.value = text;
+        shareResult.hidden = false;
+        shareStatus.textContent = message("result_fallback");
+        shareResult.focus();
+        shareResult.select();
+      } else {
         history.replaceState(null, "", scenario.hash);
-        document.getElementById("share-status").textContent = message("copy_fallback");
+        shareStatus.textContent = message("copy_fallback");
       }
     }
-  });
+  }
+
+  copyButton.addEventListener("click", () => shareSelection(false));
+  resultButton.addEventListener("click", () => shareSelection(true));
   fromHash();
   document.getElementById("capacity-controls").disabled = false;
   copyButton.disabled = false;
+  resultButton.disabled = false;
 })();
 </script>
 </body>

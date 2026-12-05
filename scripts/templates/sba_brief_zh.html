@@ -1,5 +1,5 @@
 <main>
-  <nav aria-label="主导航"><a class="brand" href="../">CreditVintage ↗</a><div class="nav-links"><a data-language-link href="en/#capacity=10" lang="en" hreflang="en">English</a><a href="../sba-credit/">完整研究</a><a href="#evidence">结果与代码</a><a href="https://github.com/dev-belly/dev-belly/blob/main/FOR_RECRUITERS.md">作者 / 实习方向</a></div></nav>
+  <nav aria-label="主导航"><a class="brand" href="../">CreditVintage ↗</a><div class="nav-links"><a data-language-link href="en/#capacity=10" lang="en" hreflang="en">English</a><a href="../sba-credit/">完整研究</a><a href="#evidence">结果与代码</a><a href="https://github.com/dev-belly/CreditVintage">GitHub</a></div></nav>
   <header>
     <p class="eyebrow">2-minute case / observed SBA loans</p>
     <h1>同样的复核名额，<br>看到不同的结果。</h1>
@@ -14,7 +14,12 @@
     <div class="result-grid" id="result-cards">@@RESULT_CARDS@@</div>
     <div class="explanation"><p id="denominator-explanation">@@INITIAL_EXPLANATION@@</p></div>
     <p class="scope">这里展示历史记录中的事件集中程度，不能解读为避免了多少坏账。三个容量在研究协议中预先固定；切换只读取已核验结果，不重新训练或选择部署阈值。常数分数按记录 ID 打破并列，名单仅是任意排序。</p>
-    <div class="share-wrap"><button id="copy-scenario" class="share" type="button" disabled>复制当前比较链接</button><span id="share-status" role="status"></span></div>
+    <div class="share-wrap">
+      <button id="copy-scenario" class="share" type="button" disabled>复制当前比较链接</button>
+      <button id="copy-result" class="share" type="button" disabled>复制结果和演示链接</button>
+      <span id="share-status" role="status"></span>
+    </div>
+    <textarea id="share-result" aria-label="结果和演示链接" rows="4" readonly hidden></textarea>
     <noscript><p>浏览器未启用 JavaScript，当前显示 10% 容量。下方完整表格保留全部九组比较。</p></noscript>
   </section>
   <section class="reading-grid section" aria-label="结果解释与日期口径">
@@ -32,5 +37,5 @@ python -m creditvintage verify-sba outputs/sba-credit</pre>
     <p class="muted">选择尚不存在的输出目录。成功核验显示 <code>status: verified</code>、<code>refitted: true</code>；这说明证据在当前实现内一致，不等于独立采用或业务收益。</p>
     <div class="actions"><a class="button" href="../sba-credit/">查看完整报告</a><a class="button secondary" href="../sba-credit/evidence.zip">下载完整证据 ZIP</a><a href="https://github.com/dev-belly/CreditVintage/blob/main/docs/SBA_CREDIT.md">方法、来源与限制</a></div>
   </section>
-  <footer><p>CreditVintage · dev-belly 的公开研究项目。来源：<a href="https://data.sba.gov/dataset/7a-504-foia">U.S. SBA 7(a) &amp; 504 FOIA</a>，2026-06-30 快照，无 SBA 背书。</p><p>如果这套可复现分析对你有用，可以 <a href="https://github.com/dev-belly/CreditVintage">Star CreditVintage</a>，或 <a href="https://github.com/dev-belly">关注后续项目</a>。</p><p class="digest">固定容量 CSV SHA256：<code>@@POLICY_SHA@@</code></p></footer>
+  <footer><p>CreditVintage · <a href="https://github.com/dev-belly/dev-belly/blob/main/FOR_RECRUITERS.md">dev-belly</a> 的公开研究项目。来源：<a href="https://data.sba.gov/dataset/7a-504-foia">U.S. SBA 7(a) &amp; 504 FOIA</a>，2026-06-30 快照，无 SBA 背书。</p><p>如果这套可复现分析对你有用，可以 <a href="https://github.com/dev-belly/CreditVintage">Star CreditVintage</a>，或 <a href="https://github.com/dev-belly">关注后续项目</a>。</p><p class="digest">固定容量 CSV SHA256：<code>@@POLICY_SHA@@</code></p></footer>
 </main>
