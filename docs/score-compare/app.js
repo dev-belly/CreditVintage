@@ -13,7 +13,18 @@
       template: "Download a sample CSV",
       uploadHelp: "Your CSV stays in this browser.",
       columns: "CSV columns and ranking rules",
+      columnHint: "For other headers, choose the four columns after opening the file.",
       contract: "Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. Tied scores are ordered by record ID.",
+      mappingTitle: "Choose CSV columns",
+      mappingSource: "Choose four columns from {name}.",
+      mapId: "Record ID",
+      mapOutcome: "Observed outcome (0 or 1)",
+      mapA: "Score A (0 to 1)",
+      mapB: "Score B (0 to 1)",
+      selectColumn: "Choose a column",
+      applyMapping: "Compare selected columns",
+      editMapping: "Change CSV columns",
+      cancel: "Cancel",
       budget: "Review budget",
       slots: "Slots per model",
       results: "Score results",
@@ -41,7 +52,8 @@
       errors: {
         csv: "Check the CSV quote marks.",
         empty: "Add at least one data row below the header.",
-        headers: "Use record_id, outcome, score_a, and score_b as distinct column names.",
+        headers: "Use a header row with columns for the record ID, observed outcome, and two scores.",
+        mapping: "Choose four different columns.",
         columns: "The number of fields differs from the header.",
         missingId: "Fill in the record ID.",
         duplicateId: "Use a distinct ID for each record.",
@@ -60,7 +72,18 @@
       template: "下载 CSV 样例",
       uploadHelp: "你选中的 CSV 只在当前浏览器处理。",
       columns: "CSV 字段与排序规则",
+      columnHint: "使用其他表头时，可以在打开文件后选择对应的四列。",
       contract: "记录编号须唯一，已观察结果用 0 或 1，两列评分均为 0 到 1 的概率。评分从高到低排序，同分按记录编号排序。",
+      mappingTitle: "选择 CSV 字段",
+      mappingSource: "从 {name} 中选择四列。",
+      mapId: "记录编号",
+      mapOutcome: "已观察结果（0 或 1）",
+      mapA: "评分 A（0 到 1）",
+      mapB: "评分 B（0 到 1）",
+      selectColumn: "请选择一列",
+      applyMapping: "比较所选字段",
+      editMapping: "更改 CSV 字段",
+      cancel: "取消",
       budget: "复核名额",
       slots: "每种模型的名额",
       results: "评分对比结果",
@@ -88,7 +111,8 @@
       errors: {
         csv: "请检查 CSV 的引号格式。",
         empty: "请在表头下添加至少一行数据。",
-        headers: "请使用不同列名 record_id、outcome、score_a 和 score_b。",
+        headers: "表头需包含记录编号、已观察结果和两列评分。",
+        mapping: "请选择四个不同的字段。",
         columns: "字段数量与表头不一致。",
         missingId: "请填写记录编号。",
         duplicateId: "每条记录需要不同的编号。",
@@ -117,11 +141,20 @@ sample-12,0,0.05,0.04
   const numberInput = $("slots");
   const range = $("budget-range");
   const upload = $("upload");
+  const mappingForm = $("column-mapping");
+  const editMapping = $("edit-mapping");
+  const mappingFields = [
+    [$("map-id"), ["record_id"]],
+    [$("map-outcome"), ["outcome", "chargeoff_24m"]],
+    [$("map-a"), ["score_a"]],
+    [$("map-b"), ["score_b"]],
+  ];
   const publicCsv = new URL("../sba-credit/predictions.csv", location.href);
   let locale = "en";
   let active;
   let slots;
   let pendingLoad = 0;
+  let mapping;
   let notice;
 
   function fill(template, values) {
@@ -174,7 +207,9 @@ sample-12,0,0.05,0.04
     range.disabled = result.rows === 1;
     for (const key of ["a", "b"]) {
       const metrics = result[key];
-      document.querySelector(`[data-model="${key}"]`).textContent = names[key];
+      const header = active.prepared.sourceColumns?.[`score_${key}`]?.header;
+      const label = header ? [names[key], header].join(" · ") : names[key];
+      document.querySelector(`[data-model="${key}"]`).textContent = label;
       $(`${key}-captured`).textContent = number(metrics.captured);
       $(`${key}-denominator`).textContent = fill(text.denominator, { events: number(result.events) });
       $(`${key}-rate`).textContent = percent(metrics.captureRate);
@@ -183,7 +218,7 @@ sample-12,0,0.05,0.04
       const meter = $(`${key}-meter`);
       meter.hidden = metrics.captureRate === null;
       meter.value = metrics.captureRate ?? 0;
-      $(`only-${key}-label`).textContent = fill(text.onlyModel, { name: names[key] });
+      $(`only-${key}-label`).textContent = fill(text.onlyModel, { name: label });
     }
     $("both").textContent = number(result.inBoth);
     $("only-a").textContent = number(result.onlyA);
@@ -203,11 +238,51 @@ sample-12,0,0.05,0.04
     for (const element of document.querySelectorAll("[data-copy]")) {
       element.textContent = text[element.dataset.copy];
     }
+    paintMapping();
     render();
   }
 
-  function setSource(prepared, kind, filename, initialSlots) {
-    active = { prepared, kind, filename };
+  function paintMapping() {
+    if (!mapping) return;
+    const text = copy[locale];
+    $("mapping-source").textContent = fill(text.mappingSource, { name: mapping.filename });
+    for (const [select] of mappingFields) {
+      select.options[0].textContent = text.selectColumn;
+    }
+  }
+
+  function openMapping(table, filename, previous) {
+    mapping = { table, filename };
+    const normalized = table.names.map((name) => name.toLowerCase());
+    mappingFields.forEach(([select, aliases], role) => {
+      const options = table.names.map((name, index) => (
+        new Option([index + 1, name || "—"].join(" · "), String(index))
+      ));
+      select.replaceChildren(new Option("", ""), ...options);
+      const candidates = normalized.flatMap((name, index) => aliases.includes(name) ? [index] : []);
+      const column = previous?.[role] ?? (candidates.length === 1 ? candidates[0] : null);
+      select.value = column === null ? "" : String(column);
+    });
+    notice = undefined;
+    paintNotice();
+    paintMapping();
+    mappingForm.hidden = false;
+    editMapping.hidden = true;
+    (mappingFields.find(([select]) => !select.value) ?? mappingFields[0])[0].focus();
+  }
+
+  function closeMapping() {
+    if (!mapping) return;
+    mapping = undefined;
+    mappingForm.hidden = true;
+    editMapping.hidden = !active.table;
+    for (const [select] of mappingFields) select.replaceChildren();
+  }
+
+  function setSource(prepared, source, initialSlots) {
+    closeMapping();
+    active = { prepared, ...source };
+    editMapping.hidden = !active.table;
     slots = Math.min(initialSlots ?? Math.ceil(prepared.size / 10), prepared.size);
     notice = undefined;
     render();
@@ -217,20 +292,30 @@ sample-12,0,0.05,0.04
 
   function resetExample() {
     pendingLoad += 1;
-    setSource(synthetic, "synthetic", "creditvintage-example.csv", 3);
+    setSource(synthetic, { kind: "synthetic", filename: "creditvintage-example.csv" }, 3);
   }
 
   async function openSource(read, kind, filename) {
     const currentLoad = ++pendingLoad;
+    closeMapping();
     notice = { key: "loading" };
     paintNotice();
+    let table;
     try {
       const csv = await read();
       if (currentLoad !== pendingLoad) return;
-      const prepared = scoreCompare.prepare(csv);
-      setSource(prepared, kind, filename);
+      table = scoreCompare.readTable(csv);
+      const prepared = scoreCompare.prepareTable(table);
+      setSource(prepared, { kind, filename, table: kind === "upload" ? table : undefined });
     } catch (error) {
       if (currentLoad !== pendingLoad) return;
+      if (
+        kind === "upload" && error instanceof scoreCompare.InputError &&
+        error.code === "headers" && table?.names.length >= 4 && table.records.length
+      ) {
+        openMapping(table, filename);
+        return;
+      }
       notice = error instanceof scoreCompare.InputError
         ? { input: error, error: true }
         : { key: kind === "sba" ? "unavailable" : "fileError", error: true };
@@ -271,6 +356,32 @@ sample-12,0,0.05,0.04
     if (!file) return;
     upload.value = "";
     openSource(() => file.text(), "upload", file.name);
+  });
+  mappingForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!mapping) return;
+    const selection = mappingFields.map(([select]) => select.value === "" ? -1 : Number(select.value));
+    try {
+      const prepared = scoreCompare.prepareTable(mapping.table, selection);
+      const retainedSlots = active.table === mapping.table ? slots : undefined;
+      setSource(prepared, { kind: "upload", ...mapping }, retainedSlots);
+      numberInput.focus();
+    } catch (error) {
+      if (!(error instanceof scoreCompare.InputError)) throw error;
+      notice = { input: error, error: true };
+      paintNotice();
+    }
+  });
+  $("cancel-mapping").addEventListener("click", () => {
+    const returnFocus = active.table === mapping?.table ? editMapping : upload;
+    closeMapping();
+    notice = undefined;
+    paintNotice();
+    returnFocus.focus();
+  });
+  editMapping.addEventListener("click", () => {
+    pendingLoad += 1;
+    openMapping(active.table, active.filename, active.prepared.columns);
   });
   numberInput.addEventListener("change", () => setBudget(numberInput.valueAsNumber));
   range.addEventListener("input", () => setBudget(range.valueAsNumber));

@@ -80,3 +80,31 @@ test("identifies invalid CSV fields by physical row", () => {
     assert.throws(() => engine.prepare(source), { code, row });
   }
 });
+
+test("compares selected columns and keeps their original headers and positions", () => {
+  const table = engine.readTable(
+    '"Observed 24 months",Estimate,Loan Number,Ignored,Estimate\n' +
+    '1,.9,L-1,notes,.1\n0,.2,L-2,,.8\n',
+  );
+  const prepared = engine.prepareTable(table, [2, 0, 1, 4]);
+  const result = engine.exportComparison(prepared, 1);
+  assert.deepEqual(result.inputColumns, ["Loan Number", "Observed 24 months", "Estimate", "Estimate"]);
+  assert.deepEqual(result.sourceColumns, {
+    record_id: { header: "Loan Number", column: 3 },
+    outcome: { header: "Observed 24 months", column: 1 },
+    score_a: { header: "Estimate", column: 2 },
+    score_b: { header: "Estimate", column: 5 },
+  });
+  assert.deepEqual(result.selectedIds, { a: ["L-1"], b: ["L-2"] });
+  assert.equal(result.a.captured, 1);
+  assert.equal(result.b.captured, 0);
+  assert.equal(engine.compare(engine.prepareTable(table, [2, 0, 4, 1]), 1).b.captured, 1);
+});
+
+test("validates manual mappings and points to invalid selected data rows", () => {
+  const table = engine.readTable("Loan,Observed,Raw,Calibrated\nloan-1,0,.2,invalid\n");
+  for (const selection of [[0, 1, 2, 2], [0, 1, 2, -1], [0, 1, 2, 4], [0, 1, 2]]) {
+    assert.throws(() => engine.prepareTable(table, selection), { code: "mapping", row: null });
+  }
+  assert.throws(() => engine.prepareTable(table, [0, 1, 2, 3]), { code: "probability", row: 2 });
+});

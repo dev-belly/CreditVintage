@@ -109,10 +109,16 @@ and SQL files from a source checkout or the source archive.
 
 Open the [browser score comparator](https://dev-belly.github.io/CreditVintage/score-compare/)
 ([中文](https://dev-belly.github.io/CreditVintage/score-compare/#zh)). Load the frozen SBA
-predictions or open a CSV with `record_id,outcome,score_a,score_b`. The browser applies the
-same review budget to both rankings and reports event capture, precision, Brier scores,
-and how many records the two lists have in common. Export the full comparison as JSON
-to inspect the selected IDs. Your CSV is processed on your device.
+predictions or open a CSV with `record_id,outcome,score_a,score_b`. For other headers,
+choose the four corresponding columns in the browser. The tool applies the same review
+budget to both rankings and reports event capture, precision, Brier scores, and review-list
+overlap. Export the comparison as JSON to inspect the selected IDs and input columns.
+Your CSV is processed on your device.
+
+Try a second pair using `predictions.csv` from the [unemployment evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-unemployment/evidence.zip).
+Choose `record_id`, `chargeoff_24m`, `logistic_base`, and `logistic_bls`. Use
+**Change CSV columns** to switch to `isotonic_base` and `isotonic_bls` with the same
+review budget.
 
 From a checkout, open `docs/score-compare/index.html` for the synthetic example and local
 CSV support. The hosted version can also load the published SBA cohort.

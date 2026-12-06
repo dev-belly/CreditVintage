@@ -82,17 +82,33 @@ const scoreCompare = (() => {
     return value;
   }
 
-  function parse(source) {
+  function readTable(source) {
     const [header, ...records] = csvRecords(source);
     if (!header) throw new InputError("empty");
-    const names = header.fields.map((value) => value.trim().toLowerCase());
-    if (new Set(names).size !== names.length || names.includes("")) {
-      throw new InputError("headers", header.line);
+    return { names: header.fields.map((value) => value.trim()), line: header.line, records };
+  }
+
+  function parse(table, selection) {
+    const { names, records } = table;
+    let format = "mapped";
+    let columns = selection;
+    if (columns === undefined) {
+      const normalized = names.map((name) => name.toLowerCase());
+      format = Object.keys(schemas).find((key) => (
+        schemas[key].every((name) => normalized.includes(name))
+      ));
+      if (!format || new Set(normalized).size !== names.length || normalized.includes("")) {
+        throw new InputError("headers", table.line);
+      }
+      columns = schemas[format].map((name) => normalized.indexOf(name));
+    } else if (
+      columns.length !== schemas.generic.length ||
+      new Set(columns).size !== columns.length ||
+      columns.some((index) => !Number.isInteger(index) || index < 0 || index >= names.length)
+    ) {
+      throw new InputError("mapping");
     }
-    const format = Object.keys(schemas).find((key) => schemas[key].every((name) => names.includes(name)));
-    if (!format) throw new InputError("headers", header.line);
     if (!records.length) throw new InputError("empty");
-    const columns = schemas[format].map((name) => names.indexOf(name));
     const ids = new Set();
     const rows = records.map(({ fields, line }) => {
       if (fields.length !== names.length) throw new InputError("columns", line);
@@ -103,7 +119,13 @@ const scoreCompare = (() => {
       ids.add(id);
       return { id, outcome: Number(outcome), a: probability(a, line), b: probability(b, line) };
     });
-    return { format, rows };
+    const sourceColumns = format === "mapped" ? Object.fromEntries(
+      schemas.generic.map((role, index) => [role, {
+        header: names[columns[index]],
+        column: columns[index] + 1,
+      }]),
+    ) : undefined;
+    return { format, rows, columns, sourceColumns };
   }
 
   function rank(rows, key) {
@@ -122,8 +144,8 @@ const scoreCompare = (() => {
     return { ordered, cumulative, brier: error / ordered.length };
   }
 
-  function prepare(source) {
-    const { format, rows } = parse(source);
+  function prepareTable(table, selection) {
+    const { format, rows, columns, sourceColumns } = parse(table, selection);
     const a = rank(rows, "a");
     const b = rank(rows, "b");
     const overlap = new Uint32Array(rows.length + 1);
@@ -135,7 +157,11 @@ const scoreCompare = (() => {
     for (let slots = 1; slots <= rows.length; slots += 1) {
       overlap[slots] += overlap[slots - 1];
     }
-    return { format, size: rows.length, events: a.cumulative[rows.length], a, b, overlap };
+    return { format, columns, sourceColumns, size: rows.length, events: a.cumulative[rows.length], a, b, overlap };
+  }
+
+  function prepare(source) {
+    return prepareTable(readTable(source));
   }
 
   function compare(prepared, slots) {
@@ -168,7 +194,10 @@ const scoreCompare = (() => {
     return {
       schema: "creditvintage-score-comparison-v1",
       input,
-      inputColumns: [...schemas[prepared.format]],
+      inputColumns: prepared.sourceColumns
+        ? Object.values(prepared.sourceColumns).map(({ header }) => header)
+        : [...schemas[prepared.format]],
+      ...(prepared.sourceColumns && { sourceColumns: prepared.sourceColumns }),
       ranking: "Descending probability, then ascending record ID",
       ...compare(prepared, slots),
       selectedIds: {
@@ -178,7 +207,7 @@ const scoreCompare = (() => {
     };
   }
 
-  return { InputError, prepare, compare, exportComparison };
+  return { InputError, prepare, readTable, prepareTable, compare, exportComparison };
 })();
 
 if (typeof module === "object" && module.exports) module.exports = scoreCompare;

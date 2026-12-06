@@ -35,7 +35,7 @@ p { margin: .35rem 0; }
 .source-card { overflow-wrap: anywhere; }
 .actions, .upload-row { margin: .9rem 0 .4rem; }
 .upload-row > div { min-width: 0; max-width: 100%; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button, input[type="file"]::file-selector-button {
   color: var(--ink);
   border: 1px solid var(--line);
@@ -56,6 +56,10 @@ input[type="file"] { max-width: 100%; }
 details { margin-top: .8rem; font-size: .9rem; }
 summary { cursor: pointer; color: var(--accent); }
 code { color: var(--ink); overflow-wrap: anywhere; }
+.column-mapping { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.column-mapping h3 { margin: 0; font-size: 1.05rem; }
+.mapping-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .7rem; }
+.mapping-grid select { display: block; width: 100%; min-width: 0; min-height: 42px; margin-top: .25rem; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); background: #fff; }
 .notice { margin-top: .6rem; font-weight: 600; font-size: .9rem; }
 .notice[data-error="true"] { color: #8b370e; }
 .budget-panel { display: grid; grid-template-columns: 1fr auto minmax(4.5rem, 6.25rem); align-items: center; gap: .6rem .8rem; }
@@ -66,6 +70,7 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 3
 .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .model { margin: 0; border-top: 4px solid var(--accent); background: #ecf5ed; }
 .model + .model { border-top-color: #9d5726; background: #fdf5e9; }
+.model h2 { overflow-wrap: anywhere; }
 .capture { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4rem; margin: .75rem 0 .5rem; }
 .capture strong { font-size: clamp(2rem, 6vw, 3rem); line-height: 1; font-variant-numeric: tabular-nums; }
 .capture span { color: var(--muted); font-size: .9rem; }
@@ -82,7 +87,7 @@ dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 3px solid #9d5726; outline-offset: 4px; }
 
 @media (max-width: 520px) {
-  .result-grid { grid-template-columns: 1fr; }
+  .result-grid, .mapping-grid { grid-template-columns: 1fr; }
   .budget-panel { grid-template-columns: 1fr auto; }
   .budget-panel > div { grid-column: 1 / -1; }
   .budget-panel input[type="number"] { width: 6rem; }

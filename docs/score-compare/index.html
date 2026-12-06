@@ -36,6 +36,7 @@
       <div class="actions">
         <button id="load-sba" type="button" class="primary" data-copy="sba">Load the SBA study</button>
         <button id="load-example" type="button" data-copy="example">Reset to synthetic example</button>
+        <button id="edit-mapping" type="button" data-copy="editMapping" hidden>Change CSV columns</button>
       </div>
       <div class="upload-row">
         <div>
@@ -48,8 +49,23 @@
       <details>
         <summary data-copy="columns">CSV columns and ranking rules</summary>
         <p><code>record_id,outcome,score_a,score_b</code></p>
+        <p data-copy="columnHint">For other headers, choose the four columns after opening the file.</p>
         <p data-copy="contract">Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. Tied scores are ordered by record ID.</p>
       </details>
+      <form id="column-mapping" class="column-mapping" aria-labelledby="mapping-title" aria-describedby="mapping-source" hidden>
+        <h3 id="mapping-title" data-copy="mappingTitle">Choose CSV columns</h3>
+        <p id="mapping-source" class="muted"></p>
+        <div class="mapping-grid">
+          <label for="map-id"><span data-copy="mapId">Record ID</span><select id="map-id" required></select></label>
+          <label for="map-outcome"><span data-copy="mapOutcome">Observed outcome (0 or 1)</span><select id="map-outcome" required></select></label>
+          <label for="map-a"><span data-copy="mapA">Score A (0 to 1)</span><select id="map-a" required></select></label>
+          <label for="map-b"><span data-copy="mapB">Score B (0 to 1)</span><select id="map-b" required></select></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary" data-copy="applyMapping">Compare selected columns</button>
+          <button type="button" id="cancel-mapping" data-copy="cancel">Cancel</button>
+        </div>
+      </form>
       <p id="notice" role="status" class="notice" hidden></p>
     </section>
 

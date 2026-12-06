@@ -11,6 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from typing import Any
+from zipfile import ZipFile
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
@@ -333,6 +334,55 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         )
         expect(page.locator("#notice")).to_contain_text("Line 2")
         expect(page.locator("#source-summary")).to_contain_text("cohort.csv")
+
+        archive_path = site / "sba-unemployment" / "evidence.zip"
+        with ZipFile(archive_path) as archive:
+            scores = archive.read("predictions.csv")
+            benchmark = json.loads(archive.read("summary.json"))["test_review_budget"]
+        page.locator("#upload").set_input_files(
+            {"name": "unemployment-predictions.csv", "mimeType": "text/csv", "buffer": scores}
+        )
+        expect(page.locator("#column-mapping")).to_be_visible()
+        expect(page.locator("#map-id")).to_have_value("0")
+        expect(page.locator("#map-outcome")).to_have_value("2")
+        page.locator("#map-a").select_option("3")
+        page.locator("#map-b").select_option("3")
+        page.get_by_role("button", name="Compare selected columns").click()
+        expect(page.locator("#notice")).to_contain_text("Choose four different columns")
+        expect(page.locator("#source-summary")).to_contain_text("cohort.csv")
+        page.locator("#map-b").select_option("4")
+        page.locator("#lang-zh").click()
+        expect(page.locator("#map-b")).to_have_value("4")
+        if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+            raise ValueError("The CSV column picker overflows a 320 px viewport")
+        page.get_by_role("button", name="比较所选字段").click()
+        expect(page.locator("#column-mapping")).to_be_hidden()
+        expect(page.locator("#source-summary")).to_contain_text("unemployment-predictions.csv")
+        expect(page.locator("#slots")).to_have_value(str(benchmark["slots"]))
+        expect(page.locator("#a-captured")).to_have_text(
+            str(benchmark["captured"]["logistic_base"])
+        )
+        expect(page.locator("#b-captured")).to_have_text(str(benchmark["captured"]["logistic_bls"]))
+        page.locator("#slots").fill("500")
+        page.locator("#slots").press("Tab")
+        page.locator("#edit-mapping").click()
+        expect(page.locator("#map-a")).to_have_value("3")
+        page.locator("#map-a").select_option("5")
+        page.locator("#map-b").select_option("6")
+        page.get_by_role("button", name="比较所选字段").click()
+        expect(page.locator("#slots")).to_have_value("500")
+        expect(page.locator("#model-a h2")).to_contain_text("isotonic_base")
+        expect(page.locator("#model-b h2")).to_contain_text("isotonic_bls")
+        with page.expect_download() as pending:
+            page.locator("#download-results").click()
+        remapped = json.loads(pending.value.path().read_text(encoding="utf-8"))
+        if (
+            remapped["sourceColumns"]["score_a"] != {"header": "isotonic_base", "column": 6}
+            or remapped["sourceColumns"]["score_b"] != {"header": "isotonic_bls", "column": 7}
+            or len(remapped["selectedIds"]["a"]) != 500
+            or len(remapped["selectedIds"]["b"]) != 500
+        ):
+            raise ValueError("The exported comparison lost the selected CSV columns or budget")
         if requests:
             raise ValueError("Opening a local CSV triggered a network request")
         if errors:
