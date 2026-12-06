@@ -7,11 +7,17 @@
       title: "Compare two risk scores at one review budget",
       lead: "See how many recorded outcomes each ranking finds and which records both review lists include. Try 10,000 held-out SBA loans or open your own CSV in this browser.",
       cohort: "Data source",
-      sba: "Load the SBA study",
+      sba: "Load SBA calibration study",
+      unemployment: "Load SBA unemployment study",
+      unemploymentStudy: "SBA unemployment report",
+      pair: "Score pair",
+      logisticPair: "Logistic",
+      isotonicPair: "Independent isotonic",
       publicLink: "Link to this public comparison",
+      publicDownload: "Download these scores (CSV)",
       example: "Reset to synthetic example",
       upload: "Open your CSV",
-      template: "Download a sample CSV",
+      template: "Download synthetic sample CSV",
       uploadHelp: "Your CSV stays in this browser.",
       columns: "CSV columns and ranking rules",
       columnHint: "For other headers, choose the four columns after opening the file.",
@@ -39,8 +45,10 @@
       metricsHelp: "Capture uses all observed outcomes as its denominator. Precision uses the review list. Brier is the average squared probability error over the full cohort.",
       synthetic: "Synthetic example",
       studyName: "SBA holdout, 2016–2017",
+      unemploymentName: "SBA unemployment holdout, 2016–2017",
       genericModels: { a: "Score A", b: "Score B" },
       sbaModels: { a: "Raw Logistic", b: "Independent isotonic" },
+      unemploymentModels: { a: "Baseline", b: "With unemployment" },
       sourceStats: "{name} · {rows} records · {events} observed outcomes",
       budgetStats: "{slots} of {rows} records under each model",
       denominator: "/ {events} observed outcomes",
@@ -48,7 +56,7 @@
       inputLine: "Line {line}. {message}",
       loading: "Reading the selected scores…",
       budgetError: "Enter a whole number from 1 to {rows}.",
-      unavailable: "The published SBA CSV could not be loaded. The synthetic example and local CSV import are available.",
+      unavailable: "The published scores could not be loaded. The synthetic example and local CSV import are available.",
       fileError: "This file could not be opened. Choose a CSV and try again.",
       errors: {
         csv: "Check the CSV quote marks.",
@@ -67,11 +75,17 @@
       title: "用相同的复核名额比较两组风险评分",
       lead: "比较两种排序各自能捕获多少已知事件，查看两份复核名单的重合情况。可试用 10,000 笔 SBA 独立测试贷款，也可在浏览器里打开自己的 CSV。",
       cohort: "数据来源",
-      sba: "载入 SBA 研究数据",
+      sba: "载入 SBA 校准研究",
+      unemployment: "载入 SBA 失业率研究",
+      unemploymentStudy: "SBA 失业率报告",
+      pair: "评分组合",
+      logisticPair: "Logistic",
+      isotonicPair: "独立保序校准",
       publicLink: "当前公开对比的链接",
+      publicDownload: "下载当前研究的评分 CSV",
       example: "恢复合成样例",
       upload: "打开你的 CSV",
-      template: "下载 CSV 样例",
+      template: "下载合成样例 CSV",
       uploadHelp: "你选中的 CSV 只在当前浏览器处理。",
       columns: "CSV 字段与排序规则",
       columnHint: "使用其他表头时，可以在打开文件后选择对应的四列。",
@@ -99,8 +113,10 @@
       metricsHelp: "事件捕获率以全部已观察事件为分母。精确率以复核名单笔数为分母。Brier 是全组样本的平均概率平方误差。",
       synthetic: "合成样例",
       studyName: "SBA 独立测试组，2016–2017 年",
+      unemploymentName: "SBA 失业率研究测试组，2016–2017 年",
       genericModels: { a: "评分 A", b: "评分 B" },
       sbaModels: { a: "原始 Logistic", b: "独立保序校准" },
+      unemploymentModels: { a: "基线", b: "加入失业率" },
       sourceStats: "{name} · {rows} 条记录 · {events} 个已观察事件",
       budgetStats: "每种模型从 {rows} 条记录中复核 {slots} 条",
       denominator: "/ {events} 个已观察事件",
@@ -108,7 +124,7 @@
       inputLine: "第 {line} 行。{message}",
       loading: "正在读取评分数据…",
       budgetError: "请输入 1 到 {rows} 之间的整数。",
-      unavailable: "暂时读不到公开的 SBA CSV。可以继续使用合成样例或打开本地 CSV。",
+      unavailable: "暂时读不到公开评分。可以继续使用合成样例或打开本地 CSV。",
       fileError: "暂时无法打开这个文件。请选择 CSV 后重试。",
       errors: {
         csv: "请检查 CSV 的引号格式。",
@@ -143,7 +159,11 @@ sample-12,0,0.05,0.04
   const numberInput = $("slots");
   const range = $("budget-range");
   const upload = $("upload");
+  const studyLink = $("study-link");
   const publicLink = $("public-example-link");
+  const publicDownload = $("download-public");
+  const publicLinks = $("public-links");
+  const pairSelect = $("unemployment-pair");
   const mappingForm = $("column-mapping");
   const editMapping = $("edit-mapping");
   const mappingFields = [
@@ -152,7 +172,20 @@ sample-12,0,0.05,0.04
     [$("map-a"), ["score_a"]],
     [$("map-b"), ["score_b"]],
   ];
-  const publicCsv = new URL("../sba-credit/predictions.csv", location.href);
+  const publicStudies = new Map([
+    ["sba", {
+      csv: new URL("../sba-credit/predictions.csv", location.href),
+      filename: "predictions.csv",
+    }],
+    ["sba-unemployment", {
+      csv: new URL("../sba-unemployment/predictions.csv", location.href),
+      filename: "sba-unemployment-predictions.csv",
+    }],
+  ]);
+  const unemploymentPairs = {
+    logistic: ["logistic_base", "logistic_bls"],
+    isotonic: ["isotonic_base", "isotonic_bls"],
+  };
   let locale = "en";
   let active;
   let slots;
@@ -199,8 +232,14 @@ sample-12,0,0.05,0.04
   function render() {
     const text = copy[locale];
     const result = scoreCompare.compare(active.prepared, slots);
-    const names = active.prepared.format === "sba" ? text.sbaModels : text.genericModels;
-    const sourceNames = { synthetic: text.synthetic, sba: text.studyName, upload: active.filename };
+    const modelNames = active.prepared.format === "sba" ? text.sbaModels : text.genericModels;
+    const names = active.pairs ? text.unemploymentModels : modelNames;
+    const sourceNames = {
+      synthetic: text.synthetic,
+      sba: text.studyName,
+      "sba-unemployment": text.unemploymentName,
+      upload: active.filename,
+    };
     $("source-summary").textContent = fill(text.sourceStats, {
       name: sourceNames[active.kind], rows: number(result.rows), events: number(result.events),
     });
@@ -230,12 +269,24 @@ sample-12,0,0.05,0.04
     $("both").textContent = number(result.inBoth);
     $("only-a").textContent = number(result.onlyA);
     $("only-b").textContent = number(result.onlyB);
-    publicLink.hidden = active.kind !== "sba";
-    if (!publicLink.hidden) {
+    $("unemployment-pair-field").hidden = !active.pairs;
+    if (active.pairs) pairSelect.value = active.pair;
+    const zh = locale === "zh-CN";
+    studyLink.textContent = active.pairs ? text.unemploymentStudy : text.study;
+    studyLink.href = active.pairs
+      ? (zh ? "../sba-unemployment/zh/" : "../sba-unemployment/")
+      : (zh ? "../sba-brief/index.html" : "../sba-brief/en/index.html");
+    const study = publicStudies.get(active.kind);
+    publicLinks.hidden = !study;
+    if (study) {
       const url = new URL(location.href);
-      url.search = new URLSearchParams({ example: "sba", slots: String(slots) }).toString();
-      url.hash = locale === "zh-CN" ? "zh" : "";
+      const params = new URLSearchParams({ example: active.kind, slots: String(slots) });
+      if (active.pairs && active.pair === "isotonic") params.set("pair", active.pair);
+      url.search = params.toString();
+      url.hash = zh ? "zh" : "";
       publicLink.href = url.href;
+      publicDownload.href = study.csv.href;
+      publicDownload.download = study.filename;
     }
     paintNotice();
   }
@@ -248,7 +299,6 @@ sample-12,0,0.05,0.04
     $("lang-en").setAttribute("aria-current", String(locale === "en"));
     $("lang-zh").setAttribute("aria-current", String(locale === "zh-CN"));
     $("results").setAttribute("aria-label", text.results);
-    $("study-link").href = locale === "zh-CN" ? "../sba-brief/index.html" : "../sba-brief/en/index.html";
     for (const element of document.querySelectorAll("[data-copy]")) {
       element.textContent = text[element.dataset.copy];
     }
@@ -309,7 +359,16 @@ sample-12,0,0.05,0.04
     setSource(synthetic, { kind: "synthetic", filename: "creditvintage-example.csv" }, 3);
   }
 
-  async function openSource(read, kind, filename, initialSlots) {
+  function prepareUnemployment(table) {
+    return Object.fromEntries(Object.entries(unemploymentPairs).map(([pair, scores]) => {
+      const headers = ["record_id", "chargeoff_24m", ...scores];
+      const columns = headers.map((header) => table.names.indexOf(header));
+      return [pair, scoreCompare.prepareTable(table, columns)];
+    }));
+  }
+
+  async function openSource(read, source, initialSlots) {
+    const { kind, filename, pair } = source;
     const currentLoad = ++pendingLoad;
     closeMapping();
     notice = { key: "loading" };
@@ -319,8 +378,10 @@ sample-12,0,0.05,0.04
       const csv = await read();
       if (currentLoad !== pendingLoad) return;
       table = scoreCompare.readTable(csv);
-      const prepared = scoreCompare.prepareTable(table);
-      setSource(prepared, { kind, filename, table: kind === "upload" ? table : undefined }, initialSlots);
+      const pairs = kind === "sba-unemployment" ? prepareUnemployment(table) : undefined;
+      const prepared = pairs ? pairs[pair] : scoreCompare.prepareTable(table);
+      const mappingTable = kind === "upload" ? table : undefined;
+      setSource(prepared, { ...source, table: mappingTable, pairs }, initialSlots);
     } catch (error) {
       if (currentLoad !== pendingLoad) return;
       if (
@@ -332,7 +393,7 @@ sample-12,0,0.05,0.04
       }
       notice = error instanceof scoreCompare.InputError
         ? { input: error, error: true }
-        : { key: kind === "sba" ? "unavailable" : "fileError", error: true };
+        : { key: publicStudies.has(kind) ? "unavailable" : "fileError", error: true };
       paintNotice();
     }
   }
@@ -359,21 +420,31 @@ sample-12,0,0.05,0.04
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function loadSba(initialSlots) {
+  function loadStudy(kind, initialSlots, pair = "logistic") {
+    const study = publicStudies.get(kind);
     return openSource(async () => {
-      const response = await fetch(publicCsv);
-      if (!response.ok) throw new Error("The SBA evidence CSV is unavailable.");
+      const response = await fetch(study.csv);
+      if (!response.ok) throw new Error("The published scores are unavailable.");
       return response.text();
-    }, "sba", "predictions.csv", initialSlots);
+    }, { kind, filename: study.filename, pair }, initialSlots);
   }
 
-  $("load-sba").addEventListener("click", () => loadSba());
+  $("load-sba").addEventListener("click", () => loadStudy("sba"));
+  $("load-unemployment").addEventListener("click", () => loadStudy("sba-unemployment"));
+  pairSelect.addEventListener("change", () => {
+    if (!active.pairs) return;
+    pendingLoad += 1;
+    active.pair = pairSelect.value;
+    active.prepared = active.pairs[active.pair];
+    notice = undefined;
+    render();
+  });
   $("load-example").addEventListener("click", resetExample);
   upload.addEventListener("change", () => {
     const file = upload.files[0];
     if (!file) return;
     upload.value = "";
-    openSource(() => file.text(), "upload", file.name);
+    openSource(() => file.text(), { kind: "upload", filename: file.name });
   });
   mappingForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -408,7 +479,8 @@ sample-12,0,0.05,0.04
   });
   $("download-results").addEventListener("click", () => {
     const input = { kind: active.kind, filename: active.filename };
-    if (active.kind === "sba") input.source = publicCsv.href;
+    const study = publicStudies.get(active.kind);
+    if (study) input.source = study.csv.href;
     const evidence = scoreCompare.exportComparison(active.prepared, slots, input);
     saveFile("creditvintage-comparison.json", JSON.stringify(evidence, null, 2) + "\n", "application/json");
   });
@@ -419,8 +491,10 @@ sample-12,0,0.05,0.04
   displayLanguage();
   $("workspace").hidden = false;
   const scenario = new URLSearchParams(location.search);
-  if (scenario.get("example") === "sba") {
+  const kind = scenario.get("example");
+  if (publicStudies.has(kind)) {
     const requested = scenario.get("slots") ?? "";
-    loadSba(/^[1-9]\d*$/.test(requested) ? Number(requested) : undefined);
+    const pair = scenario.get("pair") === "isotonic" ? "isotonic" : "logistic";
+    loadStudy(kind, /^[1-9]\d*$/.test(requested) ? Number(requested) : undefined, pair);
   }
 })();

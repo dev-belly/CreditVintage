@@ -110,21 +110,24 @@ and SQL files from a source checkout or the source archive.
 
 ### Compare predictions from your own cohort
 
-The SBA brief opens the browser score tool at the selected review budget. A link to
-the public comparison preserves its budget and language. Open a CSV with
+The SBA brief opens the browser score tool at the selected review budget. A public
+comparison link keeps its budget, score pair and language. Open a CSV with
 `record_id,outcome,score_a,score_b` to compare your own predictions. For other headers,
 choose the four corresponding columns in the browser. The tool applies the same review
 budget to both rankings and reports event capture, precision, Brier scores, and review-list
 overlap. Export the comparison as JSON to inspect the selected IDs and input columns.
 Your CSV is processed on your device.
 
-Try a second pair using `predictions.csv` from the [unemployment evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-unemployment/evidence.zip).
-Choose `record_id`, `chargeoff_24m`, `logistic_base`, and `logistic_bls`. Use
-**Change CSV columns** to switch to `isotonic_base` and `isotonic_bls` with the same
-review budget.
+Open the SBA unemployment comparison [in English](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)
+or [简体中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000#zh).
+Switch **Score pair** from Logistic to Independent isotonic to compare the same loans
+at the current budget. Download the four score columns together in the
+[predictions CSV](https://dev-belly.github.io/CreditVintage/sba-unemployment/predictions.csv)
+or get the full [unemployment evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-unemployment/evidence.zip).
 
 From a checkout, open `docs/score-compare/index.html` for the synthetic example and local
-CSV support. The hosted version can also load the published SBA cohort.
+CSV support. The hosted version can load either SBA study, with a CSV download for
+each.
 
 The larger [UCI credit-card experiment](docs/CARD_CREDIT.md) uses **30,000
 observed records**, five frozen 18,000/6,000/6,000 train/calibration/test splits,

@@ -255,7 +255,7 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
             expect(page.locator("#release-source")).to_be_hidden()
 
             with page.expect_download() as pending:
-                page.locator("a[download]").click()
+                page.locator('a[download="evidence.zip"]').click()
             if pending.value.path().read_bytes() != (directory / "evidence.zip").read_bytes():
                 raise ValueError("The unemployment download differs from the verified evidence ZIP")
 
@@ -316,6 +316,55 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
         expect(page).to_have_url((site / "index.html").resolve().as_uri())
     finally:
         page.close()
+
+
+def check_unemployment_scores(page: Page, site: Path, base_url: str) -> None:
+    with ZipFile(site / "sba-unemployment" / "evidence.zip") as evidence:
+        scores = evidence.read("predictions.csv")
+        summary = json.loads(evidence.read("summary.json"))
+    budget = summary["test_review_budget"]
+    example_url = f"{base_url}/score-compare/?example=sba-unemployment"
+    for path, language, fragment in (("", "en", ""), ("zh/", "zh-CN", "#zh")):
+        page.goto(f"{base_url}/sba-unemployment/{path}")
+        expect(page.locator('a[download="sba-unemployment-predictions.csv"]')).to_have_attribute(
+            "href", "../predictions.csv" if path else "predictions.csv"
+        )
+        page.locator("#open-score-tool").click()
+        expect(page).to_have_url(f"{example_url}&slots={budget['slots']}{fragment}")
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        expect(page.locator("#unemployment-pair")).to_have_value("logistic")
+        expect(page.locator("#slots")).to_have_value(str(budget["slots"]))
+        expect(page.locator("#a-captured")).to_have_text(str(budget["captured"]["logistic_base"]))
+        expect(page.locator("#b-captured")).to_have_text(str(budget["captured"]["logistic_bls"]))
+
+    page.locator("#unemployment-pair").select_option("isotonic")
+    expect(page.locator("#slots")).to_have_value(str(budget["slots"]))
+    expect(page.locator("#a-captured")).to_have_text(str(budget["captured"]["isotonic_base"]))
+    expect(page.locator("#b-captured")).to_have_text(str(budget["captured"]["isotonic_bls"]))
+    page.locator("#slots").fill("750")
+    page.locator("#slots").press("Tab")
+    page.locator("#public-example-link").click()
+    expect(page).to_have_url(f"{example_url}&slots=750&pair=isotonic#zh")
+    expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
+    expect(page.locator("#slots")).to_have_value("750")
+    if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+        raise ValueError("The unemployment comparison overflows a 320 px viewport")
+
+    with page.expect_download() as pending:
+        page.locator("#download-public").click()
+    if pending.value.path().read_bytes() != scores:
+        raise ValueError("The browser download differs from the verified evidence CSV")
+
+    with page.expect_download() as pending:
+        page.locator("#download-results").click()
+    exported = json.loads(pending.value.path().read_text(encoding="utf-8"))
+    rows = list(csv.DictReader(scores.decode("utf-8").splitlines()))
+    for model, field in (("a", "isotonic_base"), ("b", "isotonic_bls")):
+        ranked = sorted(rows, key=lambda row: (-float(row[field]), row["record_id"]))
+        if exported["selectedIds"][model] != [row["record_id"] for row in ranked[:750]]:
+            raise ValueError("The shared comparison did not restore the same review list")
+    if exported["input"]["source"] != f"{base_url}/sba-unemployment/predictions.csv":
+        raise ValueError("The exported comparison must identify its published score file")
 
 
 def check_score_compare(browser: Browser, site: Path, destination: Path, base_url: str) -> None:
@@ -397,8 +446,10 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         )
         expect(page.locator("#source-summary")).to_contain_text("private-sample.csv")
         expect(page.locator("#public-example-link")).to_be_hidden()
+        expect(page.locator("#download-public")).to_be_hidden()
         expect(page).to_have_url(f"{app_url}?example=sba&slots=10001")
 
+        check_unemployment_scores(page, site, base_url)
         offline = (site / "score-compare" / "index.html").as_uri()
         page.goto(offline)
         requests: list[str] = []

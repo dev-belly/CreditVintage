@@ -34,6 +34,7 @@ p { margin: .35rem 0; }
 }
 .source-card { overflow-wrap: anywhere; }
 .actions, .upload-row { margin: .9rem 0 .4rem; }
+.actions[hidden] { display: none; }
 .upload-row > div { min-width: 0; max-width: 100%; }
 button, input, select { font: inherit; }
 button, input[type="file"]::file-selector-button {
@@ -59,7 +60,8 @@ code { color: var(--ink); overflow-wrap: anywhere; }
 .column-mapping { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .column-mapping h3 { margin: 0; font-size: 1.05rem; }
 .mapping-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .7rem; }
-.mapping-grid select { display: block; width: 100%; min-width: 0; min-height: 42px; margin-top: .25rem; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); background: #fff; }
+#unemployment-pair, .mapping-grid select { min-height: 42px; max-width: 100%; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); background: #fff; }
+.mapping-grid select { display: block; width: 100%; min-width: 0; margin-top: .25rem; }
 .notice { margin-top: .6rem; font-weight: 600; font-size: .9rem; }
 .notice[data-error="true"] { color: #8b370e; }
 .budget-panel { display: grid; grid-template-columns: 1fr auto minmax(4.5rem, 6.25rem); align-items: center; gap: .6rem .8rem; }

@@ -14,7 +14,7 @@
   <nav aria-label="CreditVintage">
     <a class="brand" href="../index.html">CreditVintage</a>
     <div class="nav-links">
-      <a href="../sba-brief/en/" id="study-link" data-copy="study">SBA study</a>
+      <a href="../sba-brief/en/" id="study-link">SBA study</a>
       <a href="https://github.com/dev-belly/CreditVintage">GitHub</a>
       <a href="#en" lang="en" id="lang-en" aria-current="true">English</a>
       <a href="#zh" lang="zh-CN" id="lang-zh">简体中文</a>
@@ -34,17 +34,28 @@
         <p id="source-summary"></p>
       </div>
       <div class="actions">
-        <button id="load-sba" type="button" class="primary" data-copy="sba">Load the SBA study</button>
+        <button id="load-sba" type="button" class="primary" data-copy="sba">Load SBA calibration study</button>
+        <button id="load-unemployment" type="button" data-copy="unemployment">Load SBA unemployment study</button>
         <button id="load-example" type="button" data-copy="example">Reset to synthetic example</button>
         <button id="edit-mapping" type="button" data-copy="editMapping" hidden>Change CSV columns</button>
-        <a id="public-example-link" data-copy="publicLink" hidden>Link to this public comparison</a>
+      </div>
+      <div class="actions" id="unemployment-pair-field" hidden>
+        <label for="unemployment-pair" data-copy="pair">Score pair</label>
+        <select id="unemployment-pair">
+          <option value="logistic" data-copy="logisticPair">Logistic</option>
+          <option value="isotonic" data-copy="isotonicPair">Independent isotonic</option>
+        </select>
+      </div>
+      <div class="actions" id="public-links" hidden>
+        <a id="public-example-link" data-copy="publicLink">Link to this public comparison</a>
+        <a id="download-public" data-copy="publicDownload" download>Download these scores (CSV)</a>
       </div>
       <div class="upload-row">
         <div>
           <label for="upload" data-copy="upload">Open your CSV</label>
           <input type="file" id="upload" accept=".csv,text/csv" aria-describedby="upload-help">
         </div>
-        <button id="download-example" type="button" class="link-button" data-copy="template">Download a sample CSV</button>
+        <button id="download-example" type="button" class="link-button" data-copy="template">Download synthetic sample CSV</button>
       </div>
       <p id="upload-help" class="muted" data-copy="uploadHelp">Your CSV stays in this browser.</p>
       <details>
