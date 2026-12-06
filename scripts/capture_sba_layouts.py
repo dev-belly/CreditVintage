@@ -28,6 +28,28 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         pass
 
 
+def check_landing(browser: Browser, base_url: str) -> None:
+    page = browser.new_page(viewport={"width": 320, "height": 900})
+    try:
+        for label, locale in (
+            ("Try the 1,000-loan comparison", "en"),
+            ("中文交互速览", "zh-CN"),
+        ):
+            page.goto(base_url)
+            if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                raise ValueError("The report index overflows a 320 px viewport")
+            page.get_by_role("link", name=label, exact=True).click()
+            expect(page.locator("html")).to_have_attribute("lang", locale)
+            expect(page).to_have_url(re.compile(r"#capacity=10$"))
+            expect(page.locator('article[data-method="logistic"] .captured')).to_have_text("26")
+            expect(page.locator('article[data-method="isotonic"] .captured')).to_have_text("24")
+            expect(page.get_by_role("link", name="GitHub", exact=True)).to_have_attribute(
+                "href", "https://github.com/dev-belly/CreditVintage"
+            )
+    finally:
+        page.close()
+
+
 def check_brief(
     browser: Browser, root: Path, destination: Path, locale: str, base_url: str
 ) -> dict[str, object]:
@@ -111,11 +133,34 @@ def check_brief(
     expect(page.locator("#share-status")).to_contain_text(copied_text)
     if not page.evaluate("window.copiedScenario.endsWith('#capacity=10')"):
         raise ValueError("The copied scenario has the wrong capacity")
+    shared = ""
+    for capacity in (5, 20):
+        page.locator(f'button[data-capacity="{capacity}"]').click()
+        page.locator("#copy-result").click()
+        expect(page.locator("#share-status")).to_contain_text(
+            "Result and demo link copied" if locale == "en" else "当前结果和演示链接已复制"
+        )
+        shared = page.evaluate("window.copiedScenario")
+        public_url = "https://dev-belly.github.io/CreditVintage/sba-brief/"
+        language_path = "en/" if locale == "en" else ""
+        reviewed, raw = expected["logistic", capacity]
+        _, calibrated = expected["isotonic", capacity]
+        if (
+            not shared.endswith(f"\n{public_url}{language_path}#capacity={capacity}")
+            or f"{reviewed:,}" not in shared
+            or f"{raw}/{events}" not in shared
+            or f"{calibrated}/{events}" not in shared
+        ):
+            raise ValueError("The copied result differs from the selected comparison")
     page.evaluate(
         "Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{"
         "writeText:async () => {throw new Error('clipboard unavailable')}}})"
     )
+    page.locator("#copy-result").click()
+    expect(page.locator("#share-result")).to_be_focused()
+    expect(page.locator("#share-result")).to_have_value(shared)
     page.locator("#copy-scenario").click()
+    expect(page.locator("#share-result")).to_be_hidden()
     expect(page.locator("#share-status")).to_contain_text(fallback_text)
     # A slow copy of an older capacity must not announce success for a newer view.
     page.evaluate(
@@ -133,6 +178,7 @@ def check_brief(
     page = plain.new_page()
     page.goto(report_url, wait_until="load")
     expect(page.locator('button[data-capacity="10"]')).to_be_disabled()
+    expect(page.locator("#copy-result")).to_be_disabled()
     expect(page.locator('article[data-method="logistic"] .captured')).to_have_text("26")
     page.locator("#all-comparisons summary").click()
     rows = page.locator("#all-comparisons tbody tr")
@@ -151,6 +197,7 @@ def check_brief(
         "card_selections": checked,
         "observed_viewport_widths": observed_widths,
         "copied_link_and_fallback": True,
+        "copied_result_and_fallback": True,
         "stale_clipboard_result_ignored": True,
         "without_javascript_comparisons": 9,
         "language_round_trip_preserves_capacity": True,
@@ -607,6 +654,7 @@ def capture() -> dict[str, object]:
             thread.start()
             try:
                 base_url = f"http://127.0.0.1:{server.server_port}"
+                check_landing(browser, base_url)
                 brief = {
                     locale: check_brief(browser, root, destination, locale, base_url)
                     for locale in ("zh-CN", "en")

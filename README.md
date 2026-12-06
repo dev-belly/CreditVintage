@@ -2,11 +2,14 @@
 
 [![CI](https://github.com/dev-belly/CreditVintage/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-belly/CreditVintage/actions/workflows/ci.yml)
 
-**A point-in-time credit cohort evaluation, from application records to a
-reviewable risk report.** It is designed to demonstrate the data controls a
-banking or risk analytics team should ask about before trusting a score.
+**Better probability calibration can yield a weaker review list.** CreditVintage
+is a reproducible credit-risk study on 35,000 observed SBA loans. On the same
+2016–2017 holdout and 1,000-loan review budget, independent isotonic calibration
+lowered the Brier score from **0.009011 to 0.008819** and captured **24 of 89**
+recorded charge-offs, compared with **26 of 89** for raw Logistic.
 
-- **Try it in two minutes:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/). Compare the same review budget on 10,000 held-out SBA loans, without installation or an account.
+- **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
+- **Reproduce the numbers:** [Download the evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip) and [refit the dated-loan study offline](#try-observed-public-data).
 - **Use your own CSVs:** [Create and validate an editable input case](#start-with-editable-csv-inputs).
 - **Compare models on public credit data:** [Start with the public benchmarks](#try-observed-public-data).
 - **Practice SQL on saved predictions:** [Recalculate all SBA review budgets and queue members](docs/SBA_REVIEW_SQL.md) with SQLite from this source checkout.

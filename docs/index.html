@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CreditVintage | Source to prediction</title>
-  <meta name="description" content="Inspect decision-time records, synthetic credit workflows and separately identified public-data model comparisons.">
+  <title>CreditVintage | A replayable study of 35,000 SBA loans</title>
+  <meta name="description" content="Compare raw and calibrated credit scores on later SBA loans at the same review budget. Open the interactive study, download the evidence, and refit it offline.">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111319; color: #f1f0e9; }
     * { box-sizing: border-box; }
@@ -29,10 +29,10 @@
 </head>
 <body>
 <main>
-  <header><span class="eyebrow">CREDITVINTAGE / FINANCIAL RESEARCH</span><a href="https://github.com/dev-belly">by dev-belly</a></header>
-  <h1>Credit scores.<br>With evidence.</h1>
-  <p class="lead">From the records available at a decision to mature credit outcomes. Inspect the inputs, the evaluation and the assumptions behind each result.</p>
-  <div class="actions"><a class="button" href="review/">Open case review</a><a href="sba-brief/en/">Try the study in English</a><a href="sba-brief/">中文交互速览</a><a href="sba-credit/">Full observed-loan report</a><a href="lineage/">Explore synthetic source → prediction</a></div>
+  <header><span class="eyebrow">CREDITVINTAGE / FINANCIAL RESEARCH</span><a href="https://github.com/dev-belly/CreditVintage">Source on GitHub</a></header>
+  <h1>Same review budget.<br>Different results.</h1>
+  <p class="lead">Explore a study of 35,000 observed SBA loans. For the 2016–2017 test cohort, review the same number of loans under each model and see how calibration changes which recorded charge-offs the review finds.</p>
+  <div class="actions"><a class="button" href="sba-brief/en/#capacity=10">Try the 1,000-loan comparison</a><a href="sba-brief/#capacity=10" lang="zh-CN">中文交互速览</a><a href="sba-credit/">Full observed-loan report</a><a href="review/">Open case review</a><a href="lineage/">Explore synthetic source → prediction</a></div>
   <section class="reports" aria-label="Research reports">
     <article><span class="number">OBSERVED DATES / 35,000 LOANS</span><h2>Observed loans, separated by time</h2><p>Real SBA funding and recorded charge-off dates, mature calendar gaps and separate calibration. Inspect 89 held-out events, retained weaker results and paired month-bootstrap uncertainty, then refit the complete ZIP offline.</p><a href="sba-credit/">Inspect the dated-loan study ↗</a><p><a href="sba-unemployment/">Compare models with published unemployment ↗</a></p></article>
     <article><span class="number">OBSERVED DATA / 30,000 ACCOUNTS</span><h2>Five splits, all retained</h2><p>Four fixed methods, separate calibration and 60 equal-capacity comparisons on attributed UCI card records. Download every split, score and label-free review queue, then refit offline.</p><a href="card-credit/">Inspect the larger card benchmark ↗</a></article>
