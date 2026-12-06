@@ -12,6 +12,7 @@ on:
       - "scripts/build_credit_brief.py"
       - "scripts/build_unemployment_page.py"
       - "scripts/templates/**"
+      - "tests/browser/**"
       - "pyproject.toml"
       - ".github/workflows/pages.yml"
   pull_request:
@@ -24,6 +25,7 @@ on:
       - "scripts/build_credit_brief.py"
       - "scripts/build_unemployment_page.py"
       - "scripts/templates/**"
+      - "tests/browser/**"
       - "pyproject.toml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -61,6 +63,8 @@ jobs:
           ruff check scripts/build_public_site.py scripts/build_credit_brief.py scripts/build_unemployment_page.py scripts/capture_sba_layouts.py
           ruff format --check scripts/build_public_site.py scripts/build_credit_brief.py scripts/build_unemployment_page.py scripts/capture_sba_layouts.py
           mypy scripts/build_public_site.py scripts/build_credit_brief.py scripts/build_unemployment_page.py
+      - name: Check browser score comparison against CSV edge cases
+        run: node --test tests/browser/score_compare.test.cjs
       - name: Build and verify public evidence
         run: |
           python examples/german_credit.py --verify docs/public-credit-comparison
