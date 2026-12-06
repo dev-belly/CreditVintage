@@ -18,7 +18,7 @@ Python 3.12+ in a virtual environment; installation needs internet. Evaluation
 and refitting then work offline, without PITBridge or a source checkout.
 
 ```text
-python -m pip install https://github.com/dev-belly/CreditVintage/releases/download/v0.8.2/creditvintage_research-0.8.2-py3-none-any.whl
+python -m pip install https://github.com/dev-belly/CreditVintage/releases/download/v0.9.0/creditvintage_research-0.9.0-py3-none-any.whl
 python -m creditvintage sba-benchmark --out outputs/sba-credit
 python -m creditvintage verify-sba outputs/sba-credit
 ```
@@ -28,6 +28,20 @@ Open `outputs/sba-credit/index.html`. Verification returns `status: verified`,
 and zero repeated borrower group keys. Exit 0 means execution/verification
 succeeded; exit 2 means invalid input, evidence or output. Choose a new output
 directory on repeat; prior evidence is never overwritten.
+
+### Verify the published evidence
+
+Save the public evidence ZIP as `sba-evidence/evidence.zip` in a new
+`sba-evidence` directory. Run both commands from its parent directory with
+the installed release. [Download evidence.zip](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip).
+
+```text
+python -m zipfile -e sba-evidence/evidence.zip sba-evidence
+python -m creditvintage verify-sba sba-evidence
+```
+
+Keep the original archive next to the extracted `manifest.json`. The verifier
+checks both when it refits the models.
 
 To practice the same fixed-budget calculations in SQL, use the current
 checkout's [SQLite exercise](SBA_REVIEW_SQL.md). It checks all nine policy rows
