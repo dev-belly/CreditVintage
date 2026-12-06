@@ -10,7 +10,7 @@ recorded charge-offs, compared with **26 of 89** for raw Logistic. Both lists
 break score ties by record ID.
 
 - **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
-- **Reproduce the numbers:** [Download the evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip) and [refit the dated-loan study offline](#try-observed-public-data).
+- **Reproduce the numbers:** Run the 500-, 1,000- and 2,000-slot comparisons with Python's standard library. [Notebook](examples/sba_review_budget.ipynb) · [Open in Colab](https://colab.research.google.com/github/dev-belly/CreditVintage/blob/main/examples/sba_review_budget.ipynb) · [Evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip).
 - **Compare scores in your browser:** [Open the 1,000-slot example](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000) · [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh). Open your own score CSV or [train from editable CSV inputs](#start-with-editable-csv-inputs).
 - **Compare models on public credit data:** [Start with the public benchmarks](#try-observed-public-data).
 - **Practice SQL on saved predictions:** [Recalculate all SBA review budgets and queue members](docs/SBA_REVIEW_SQL.md) with SQLite from this source checkout.
