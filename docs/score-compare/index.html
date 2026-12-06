@@ -115,6 +115,25 @@
       </article>
     </section>
 
+    <section class="cutoff-card" aria-labelledby="cutoff-title">
+      <h2 id="cutoff-title" data-copy="cutoffTitle">Ties at the review cutoff</h2>
+      <p class="muted" data-copy="cutoffHelp">The range shows how many observed outcomes the same budget could capture if records tied at the cutoff were ordered differently. The reported review lists break ties by record ID.</p>
+      <div class="result-grid cutoff-grid">
+        <article class="cutoff-model" aria-labelledby="cutoff-a-model">
+          <h3 id="cutoff-a-model"></h3>
+          <p id="cutoff-a-range" class="cutoff-range"></p>
+          <p id="cutoff-a-group"></p>
+          <p id="cutoff-a-outcomes" class="muted"></p>
+        </article>
+        <article class="cutoff-model" aria-labelledby="cutoff-b-model">
+          <h3 id="cutoff-b-model"></h3>
+          <p id="cutoff-b-range" class="cutoff-range"></p>
+          <p id="cutoff-b-group"></p>
+          <p id="cutoff-b-outcomes" class="muted"></p>
+        </article>
+      </div>
+    </section>
+
     <section class="overlap-card" aria-labelledby="overlap-title">
       <h2 id="overlap-title" data-copy="overlap">Review-list overlap</h2>
       <dl class="overlap">
@@ -123,7 +142,7 @@
         <div><dt id="only-b-label"></dt><dd id="only-b"></dd></div>
       </dl>
       <button id="download-results" type="button" data-copy="export">Export comparison JSON</button>
-      <p class="muted" data-copy="exportHelp">The download includes the counts, the ranking rule, and the selected record IDs.</p>
+      <p class="muted" data-copy="exportHelp">The download includes the cutoff audit, ranking rule and selected record IDs.</p>
     </section>
     <p class="footnote" data-copy="metricsHelp">Capture uses all observed outcomes as its denominator. Precision uses the review list. Brier is the average squared probability error over the full cohort.</p>
   </div>

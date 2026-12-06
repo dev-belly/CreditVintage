@@ -38,10 +38,16 @@
       captureRate: "Outcome capture rate",
       precision: "Precision in the review list",
       brier: "Brier score",
+      cutoffTitle: "Ties at the review cutoff",
+      cutoffHelp: "The range shows how many observed outcomes the same budget could capture if records tied at the cutoff were ordered differently. The reported review lists break ties by record ID.",
+      cutoffFixed: "{value} of {events} outcomes under every tie order",
+      cutoffRange: "{min}–{max} of {events} outcomes across tie orders",
+      cutoffGroup: "At score {score}, {slots} of {records} equal-score records enter the list.",
+      cutoffOutcomes: "Higher scores contain {above} observed outcomes. The cutoff group contains {tied}.",
       overlap: "Review-list overlap",
       both: "In both lists",
       export: "Export comparison JSON",
-      exportHelp: "The download includes the counts, the ranking rule, and the selected record IDs.",
+      exportHelp: "The download includes the cutoff audit, ranking rule and selected record IDs.",
       metricsHelp: "Capture uses all observed outcomes as its denominator. Precision uses the review list. Brier is the average squared probability error over the full cohort.",
       synthetic: "Synthetic example",
       studyName: "SBA holdout, 2016–2017",
@@ -106,10 +112,16 @@
       captureRate: "事件捕获率",
       precision: "复核名单精确率",
       brier: "Brier 分数",
+      cutoffTitle: "复核分界同分审计",
+      cutoffHelp: "调整分界处同分记录的顺序时，复核名额保持固定。这个范围显示可能捕获多少已观察事件。当前复核名单按记录编号打破同分。",
+      cutoffFixed: "任一同分顺序均捕获 {value} / {events} 个事件",
+      cutoffRange: "改变同分顺序可捕获 {min}–{max} / {events} 个事件",
+      cutoffGroup: "分界分数为 {score}。{records} 条同分记录中，有 {slots} 条进入名单。",
+      cutoffOutcomes: "分界以上有 {above} 个已观察事件，同分组有 {tied} 个。",
       overlap: "复核名单重合情况",
       both: "两份名单均选中",
       export: "导出比较结果 JSON",
-      exportHelp: "导出包含各项计数、排序规则和选中的记录编号。",
+      exportHelp: "导出包含分界同分审计、排序规则和选中的记录编号。",
       metricsHelp: "事件捕获率以全部已观察事件为分母。精确率以复核名单笔数为分母。Brier 是全组样本的平均概率平方误差。",
       synthetic: "合成样例",
       studyName: "SBA 独立测试组，2016–2017 年",
@@ -264,6 +276,23 @@ sample-12,0,0.05,0.04
       const meter = $(`${key}-meter`);
       meter.hidden = metrics.captureRate === null;
       meter.value = metrics.captureRate ?? 0;
+      const cutoff = result.cutoffAudit[key];
+      const min = number(cutoff.minimumCaptured);
+      const max = number(cutoff.maximumCaptured);
+      $(`cutoff-${key}-model`).textContent = label;
+      $(`cutoff-${key}-range`).textContent = fill(
+        cutoff.minimumCaptured === cutoff.maximumCaptured ? text.cutoffFixed : text.cutoffRange,
+        { value: min, min, max, events: number(result.events) },
+      );
+      $(`cutoff-${key}-group`).textContent = fill(text.cutoffGroup, {
+        score: String(cutoff.score),
+        slots: number(cutoff.equalScoreSlots),
+        records: number(cutoff.equalScoreRecords),
+      });
+      $(`cutoff-${key}-outcomes`).textContent = fill(text.cutoffOutcomes, {
+        above: number(cutoff.higherScoreOutcomes),
+        tied: number(cutoff.equalScoreOutcomes),
+      });
       $(`only-${key}-label`).textContent = fill(text.onlyModel, { name: label });
     }
     $("both").textContent = number(result.inBoth);

@@ -6,7 +6,8 @@
 is a reproducible credit-risk study on 35,000 observed SBA loans. On the same
 2016–2017 holdout and 1,000-loan review budget, independent isotonic calibration
 lowered the Brier score from **0.009011 to 0.008819** and captured **24 of 89**
-recorded charge-offs, compared with **26 of 89** for raw Logistic.
+recorded charge-offs, compared with **26 of 89** for raw Logistic. Both lists
+break score ties by record ID.
 
 - **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
 - **Reproduce the numbers:** [Download the evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip) and [refit the dated-loan study offline](#try-observed-public-data).
@@ -115,7 +116,12 @@ comparison link keeps its budget, score pair and language. Open a CSV with
 `record_id,outcome,score_a,score_b` to compare your own predictions. For other headers,
 choose the four corresponding columns in the browser. The tool applies the same review
 budget to both rankings and reports event capture, precision, Brier scores, and review-list
-overlap. Export the comparison as JSON to inspect the selected IDs and input columns.
+overlap. **Ties at the review cutoff** shows how many same-score loans compete
+for the final slots and the exact range of event counts over valid tie orders.
+At 1,000 slots in the calibration study, 84 slots go to a group of 1,173 tied
+loans. The resulting isotonic capture ranges from 24 to 38 events out of 89.
+[See the derivation and fixed-budget results](docs/SBA_CREDIT.md#ties-at-the-review-cutoff).
+The JSON export includes the cutoff audit, selected IDs and input columns.
 Your CSV is processed on your device.
 
 Open the SBA unemployment comparison [in English](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)

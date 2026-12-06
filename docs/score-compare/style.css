@@ -24,7 +24,7 @@ h1 { font-size: clamp(2rem, 6vw, 4.2rem); font-weight: 760; margin: 0; max-width
 h2 { font-size: 1.25rem; margin: 0 0 .45rem; line-height: 1.25; }
 p { margin: .35rem 0; }
 .lead { color: var(--muted); font-size: 1.05rem; max-width: 62ch; margin-top: 1rem; }
-.source-card, .budget-panel, .model, .overlap-card {
+.source-card, .budget-panel, .model, .cutoff-card, .overlap-card {
   padding: clamp(.9rem, 3vw, 1.5rem);
   margin: 1rem 0;
   border: 1px solid var(--line);
@@ -82,6 +82,10 @@ dl { margin: .9rem 0 0; }
 .model dl div { display: flex; justify-content: space-between; align-items: baseline; gap: .45rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 dt { color: var(--muted); font-size: .85rem; }
 dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.cutoff-grid { margin-top: .8rem; }
+.cutoff-model { border-top: 1px solid var(--line); padding-top: .7rem; min-width: 0; overflow-wrap: anywhere; }
+.cutoff-model h3 { font-size: 1rem; margin: 0; }
+.cutoff-range { font-weight: 750; font-variant-numeric: tabular-nums; }
 .overlap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1rem; gap: .6rem; }
 .overlap div { padding: .55rem .65rem; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
 .overlap dd { font-size: 1.4rem; }

@@ -117,7 +117,8 @@ and transformation parameters, coefficients and isotonic thresholds remain in
 | Logistic | 0.672341 | 0.018470 | 0.009011 | 26 / 89 |
 | Isotonic | 0.658399 | 0.016661 | 0.008819 | 24 / 89 |
 
-Calibration improves Brier while reducing AUC/AP and fixed-capacity capture.
+Calibration improves Brier and reduces AUC/AP. At 1,000 slots, it captures two
+fewer events under the saved score-and-ID ordering.
 The logistic 10% queue captures **29.21%** of recorded events at **2.60%**
 precision. This is descriptive historical concentration, not a prevented-loss
 estimate or an operational lending rule. Constant-score ties use record ID,
@@ -130,6 +131,31 @@ One-class replicates keep counts and Brier; unavailable AUC/AP have explicit
 nulls and per-metric valid counts. Intervals condition on this sample and
 these fitted models; they do not cover source revisions, training uncertainty,
 hyperparameter selection or broader populations. Both test years remain visible.
+
+### Ties at the review cutoff
+
+All review lists use descending score and ascending record ID. When the final
+slots cut through a group of equal scores, the chosen ordering can change the
+number of recorded events captured at the same budget.
+
+| Review slots | Logistic reported | Logistic possible | Isotonic reported | Isotonic possible |
+| ---: | ---: | ---: | ---: | ---: |
+| 500 | 14 | 14–15 | 17 | 0–24 |
+| 1,000 | 26 | 26 | 24 | 24–38 |
+| 2,000 | 38 | 38 | 37 | 24–38 |
+
+The counts refer to 89 recorded events in the same 10,000 held-out loans. At
+1,000 slots, 916 loans rank above the isotonic cutoff and contain 24 events.
+Another 1,173 loans have the cutoff score, including 14 events. Only 84 of
+those loans enter the list. The saved ID order includes zero of the tied
+events. Other tie orders can include anywhere from zero to all 14.
+
+For a cutoff group of size `g` with `e` observed events and `k` slots left, the
+group contributes between `max(0, k - (g - e))` and `min(k, e)` events. Add
+the events with strictly higher scores to both ends. These bounds enumerate
+score-consistent selections on the held-out cohort using observed outcomes.
+The browser comparator recalculates them as the budget changes and exports
+the counts in `cutoffAudit`, alongside the actual ranked record IDs.
 
 ## Portable evidence and verifier
 

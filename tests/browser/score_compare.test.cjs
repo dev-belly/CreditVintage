@@ -49,11 +49,55 @@ test("overlap prefixes match direct intersections at every review size", () => {
   }
 });
 
+test("cutoff bounds match every shortlist that respects score order", () => {
+  const rows = [
+    { id: "top", outcome: 1, a: 0.8000000001, b: 0.5 },
+    { id: "a", outcome: 0, a: 0.8, b: 0.5 },
+    { id: "b", outcome: 1, a: 0.8, b: 0.5 },
+    { id: "c", outcome: 1, a: 0.8, b: 0.5 },
+    { id: "bottom", outcome: 0, a: 0.7, b: 0.5 },
+  ];
+  const prepared = engine.prepare(header + rows.map(
+    ({ id, outcome, a, b }) => [id, outcome, a, b].join(","),
+  ).join("\n"));
+  for (let slots = 1; slots <= rows.length; slots += 1) {
+    const result = engine.compare(prepared, slots);
+    for (const key of ["a", "b"]) {
+      const captures = [];
+      for (let mask = 1; mask < (1 << rows.length); mask += 1) {
+        const selected = rows.filter((_, index) => mask & (1 << index));
+        if (selected.length !== slots) continue;
+        const remaining = rows.filter((_, index) => !(mask & (1 << index)));
+        if (selected.some((row) => remaining.some((other) => other[key] > row[key]))) continue;
+        captures.push(selected.reduce((total, row) => total + row.outcome, 0));
+      }
+      const audit = result.cutoffAudit[key];
+      assert.equal(audit.minimumCaptured, Math.min(...captures));
+      assert.equal(audit.maximumCaptured, Math.max(...captures));
+      assert.ok(captures.includes(result[key].captured));
+    }
+  }
+  const receipt = engine.exportComparison(prepared, 3);
+  assert.deepEqual(receipt.selectedIds.a, ["top", "a", "b"]);
+  assert.deepEqual(receipt.cutoffAudit.a, {
+    score: 0.8,
+    higherScoreRecords: 1,
+    higherScoreOutcomes: 1,
+    equalScoreRecords: 3,
+    equalScoreOutcomes: 2,
+    equalScoreSlots: 2,
+    minimumCaptured: 2,
+    maximumCaptured: 3,
+  });
+});
+
 test("defines precision with no events and leaves capture undefined", () => {
   const prepared = engine.prepare("record_id,chargeoff_24m,logistic,isotonic\ny,0,0.4,0.25\n");
   assert.equal(prepared.format, "sba");
   assert.equal(engine.compare(prepared, 1).a.precision, 0);
   assert.equal(engine.compare(prepared, 1).a.captureRate, null);
+  assert.equal(engine.compare(prepared, 1).cutoffAudit.a.minimumCaptured, 0);
+  assert.equal(engine.compare(prepared, 1).cutoffAudit.a.maximumCaptured, 0);
   for (const slots of [0, -1, 1.5, 2, NaN]) {
     assert.throws(() => engine.compare(prepared, slots), RangeError);
   }

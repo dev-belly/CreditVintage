@@ -164,6 +164,44 @@ const scoreCompare = (() => {
     return prepareTable(readTable(source));
   }
 
+  function firstMatchingIndex(rows, matches) {
+    let low = 0;
+    let high = rows.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (matches(rows[middle])) {
+        high = middle;
+      } else {
+        low = middle + 1;
+      }
+    }
+    return low;
+  }
+
+  function auditCutoff(model, key, slots) {
+    const { ordered, cumulative } = model;
+    const score = ordered[slots - 1][key];
+    const start = firstMatchingIndex(ordered, (row) => row[key] <= score);
+    const end = firstMatchingIndex(ordered, (row) => row[key] < score);
+    const higherScoreOutcomes = cumulative[start];
+    const equalScoreRecords = end - start;
+    const equalScoreOutcomes = cumulative[end] - higherScoreOutcomes;
+    const equalScoreSlots = slots - start;
+    // Higher scores are always selected; only membership within this score can vary.
+    return {
+      score,
+      higherScoreRecords: start,
+      higherScoreOutcomes,
+      equalScoreRecords,
+      equalScoreOutcomes,
+      equalScoreSlots,
+      minimumCaptured: higherScoreOutcomes + Math.max(
+        0, equalScoreSlots - (equalScoreRecords - equalScoreOutcomes),
+      ),
+      maximumCaptured: higherScoreOutcomes + Math.min(equalScoreSlots, equalScoreOutcomes),
+    };
+  }
+
   function compare(prepared, slots) {
     if (!Number.isInteger(slots) || slots < 1 || slots > prepared.size) {
       throw new RangeError("Review slots must be an integer within the cohort size.");
@@ -187,6 +225,10 @@ const scoreCompare = (() => {
       onlyB: slots - inBoth,
       a: metrics(prepared.a),
       b: metrics(prepared.b),
+      cutoffAudit: {
+        a: auditCutoff(prepared.a, "a", slots),
+        b: auditCutoff(prepared.b, "b", slots),
+      },
     };
   }
 

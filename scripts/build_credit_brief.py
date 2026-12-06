@@ -51,7 +51,7 @@ COPY = {
             "CreditVintage 回测了 {source_records} 笔真实 SBA 贷款。"
             "在 {test_records} 笔独立测试贷款中，每种模型复核 {reviewed} 笔。"
             "原始 Logistic 捕获 {raw}/{events} 笔记录核销，"
-            "独立保序校准捕获 {calibrated}/{events} 笔。\n\n{url}"
+            "独立保序校准捕获 {calibrated}/{events} 笔。同分按记录编号排序。\n\n{url}"
         ),
         "result_copied": "当前结果和演示链接已复制。",
         "result_fallback": "请复制下方的结果和演示链接。",
@@ -83,7 +83,8 @@ COPY = {
         "share_result": (
             "CreditVintage studied {source_records} observed SBA loans. In the {test_records}-loan "
             "holdout, each model reviewed {reviewed} loans. Raw Logistic captured {raw}/{events} "
-            "recorded charge-offs and independent isotonic captured {calibrated}/{events}.\n\n{url}"
+            "recorded charge-offs and independent isotonic captured {calibrated}/{events}. "
+            "Equal scores are ordered by record ID.\n\n{url}"
         ),
         "result_copied": "Result and demo link copied.",
         "result_fallback": "Copy the result and demo link below.",

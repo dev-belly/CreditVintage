@@ -341,6 +341,8 @@ def check_unemployment_scores(page: Page, site: Path, base_url: str) -> None:
     expect(page.locator("#slots")).to_have_value(str(budget["slots"]))
     expect(page.locator("#a-captured")).to_have_text(str(budget["captured"]["isotonic_base"]))
     expect(page.locator("#b-captured")).to_have_text(str(budget["captured"]["isotonic_bls"]))
+    expect(page.locator("#cutoff-a-range")).to_contain_text("24–38 / 89")
+    expect(page.locator("#cutoff-b-range")).to_contain_text("18–29 / 89")
     page.locator("#slots").fill("750")
     page.locator("#slots").press("Tab")
     page.locator("#public-example-link").click()
@@ -387,11 +389,12 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         page.locator("#load-sba").click()
         expect(page.locator("#source-summary")).to_contain_text("10,000 records")
         expect(page.locator("#slots")).to_have_value("1000")
-        for slots in (500, 1000, 2000):
+        for slots, bounds in ((500, "0–24"), (1000, "24–38"), (2000, "24–38")):
             page.locator("#slots").fill(str(slots))
             page.locator("#slots").press("Tab")
             expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", slots]))
             expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", slots]))
+            expect(page.locator("#cutoff-b-range")).to_contain_text(f"{bounds} of 89")
             expect(page.locator("#public-example-link")).to_have_attribute(
                 "href", f"{app_url}?example=sba&slots={slots}"
             )
@@ -399,6 +402,8 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         page.locator("#slots").press("Tab")
         expect(page.locator("#a-brier")).to_have_text("0.009011")
         expect(page.locator("#b-brier")).to_have_text("0.008819")
+        expect(page.locator("#cutoff-a-range")).to_contain_text("26 of 89")
+        expect(page.locator("#cutoff-b-group")).to_contain_text("84 of 1,173 equal-score records")
         page.screenshot(path=str(destination / "score-compare-desktop.png"), full_page=True)
         with page.expect_download() as pending:
             page.locator("#download-results").click()
@@ -406,12 +411,25 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         both = set(downloaded["selectedIds"]["a"]) & set(downloaded["selectedIds"]["b"])
         if downloaded["slots"] != 1000 or len(both) != downloaded["inBoth"]:
             raise ValueError("The saved comparison differs from the selected SBA lists")
+        if downloaded["cutoffAudit"]["b"] != {
+            "score": 0.0199203187,
+            "higherScoreRecords": 916,
+            "higherScoreOutcomes": 24,
+            "equalScoreRecords": 1173,
+            "equalScoreOutcomes": 14,
+            "equalScoreSlots": 84,
+            "minimumCaptured": 24,
+            "maximumCaptured": 38,
+        }:
+            raise ValueError("The comparison export differs from the observed SBA cutoff group")
 
         page.set_viewport_size({"width": 320, "height": 900})
         page.locator("#lang-zh").click()
         expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
         expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
         expect(page.locator("#slots")).to_have_value("1000")
+        expect(page.locator("#cutoff-title")).to_have_text("复核分界同分审计")
+        expect(page.locator("#cutoff-b-range")).to_contain_text("24–38 / 89")
         expect(page.locator("#public-example-link")).to_have_attribute(
             "href", f"{app_url}?example=sba&slots=1000#zh"
         )
