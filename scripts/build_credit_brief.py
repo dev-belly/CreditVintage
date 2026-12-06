@@ -51,6 +51,7 @@ COPY = {
         ),
         "result_copied": "当前结果和演示链接已复制。",
         "result_fallback": "请复制下方的结果和演示链接。",
+        "score_tool_link": "在评分工具中打开",
     },
     "en": {
         "title": "Same review budget. Different results. · CreditVintage",
@@ -78,6 +79,7 @@ COPY = {
         ),
         "result_copied": "Result and demo link copied.",
         "result_fallback": "Copy the result and demo link below.",
+        "score_tool_link": "Open in the score tool",
     },
 }
 
@@ -128,8 +130,11 @@ def build_brief(source: Path, destination: Path) -> dict[str, Any]:
     def script_json(value: str) -> str:
         return value.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
 
+    score_tool_exists = (destination.parent / "score-compare" / "index.html").is_file()
     pages = {
-        locale: render_page(data, policies, script_json(encoded), locale)
+        locale: render_page(
+            data, policies, script_json(encoded), locale, score_tool_exists=score_tool_exists
+        )
         for locale in BODY_TEMPLATES
     }
     # Resolve and validate both templates before creating any output.
@@ -149,7 +154,14 @@ def build_brief(source: Path, destination: Path) -> dict[str, Any]:
     }
 
 
-def render_page(data: dict[str, Any], policies: list[Policy], script_data: str, locale: str) -> str:
+def render_page(
+    data: dict[str, Any],
+    policies: list[Policy],
+    script_data: str,
+    locale: str,
+    *,
+    score_tool_exists: bool = False,
+) -> str:
     labels = LABELS[locale]
     copy = COPY[locale]
 
@@ -215,6 +227,13 @@ def render_page(data: dict[str, Any], policies: list[Policy], script_data: str, 
         events=raw["total_events"],
         capture=f"{raw['captured'] / raw['total_events']:.2%}",
     )
+    score_tool_link = ""
+    if score_tool_exists:
+        prefix, fragment = ("../", "#zh") if locale == "zh-CN" else ("../../", "")
+        href = f"{prefix}score-compare/?example=sba&slots={raw['reviewed']}{fragment}"
+        score_tool_link = (
+            f'<a id="open-score-tool" href="{cell(href)}">{cell(copy["score_tool_link"])}</a>'
+        )
     # The shell owns behavior/styles; localized bodies contain prose and links.
     page = TEMPLATE.read_text(encoding="utf-8")
     if page.count("@@BODY@@") != 1:
@@ -232,6 +251,7 @@ def render_page(data: dict[str, Any], policies: list[Policy], script_data: str, 
         "@@UI_COPY@@": ui_json,
         "@@INITIAL_STATUS@@": cell(initial_status),
         "@@INITIAL_EXPLANATION@@": cell(initial_explanation),
+        "@@SCORE_TOOL_LINK@@": score_tool_link,
         "@@POLICY_ROWS@@": policy_rows,
         "@@METRIC_ROWS@@": metric_rows,
         "@@RESULT_CARDS@@": "\n".join(cards),

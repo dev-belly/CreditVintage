@@ -8,6 +8,7 @@
       lead: "See how many recorded outcomes each ranking finds and which records both review lists include. Try 10,000 held-out SBA loans or open your own CSV in this browser.",
       cohort: "Data source",
       sba: "Load the SBA study",
+      publicLink: "Link to this public comparison",
       example: "Reset to synthetic example",
       upload: "Open your CSV",
       template: "Download a sample CSV",
@@ -67,6 +68,7 @@
       lead: "比较两种排序各自能捕获多少已知事件，查看两份复核名单的重合情况。可试用 10,000 笔 SBA 独立测试贷款，也可在浏览器里打开自己的 CSV。",
       cohort: "数据来源",
       sba: "载入 SBA 研究数据",
+      publicLink: "当前公开对比的链接",
       example: "恢复合成样例",
       upload: "打开你的 CSV",
       template: "下载 CSV 样例",
@@ -141,6 +143,7 @@ sample-12,0,0.05,0.04
   const numberInput = $("slots");
   const range = $("budget-range");
   const upload = $("upload");
+  const publicLink = $("public-example-link");
   const mappingForm = $("column-mapping");
   const editMapping = $("edit-mapping");
   const mappingFields = [
@@ -170,6 +173,10 @@ sample-12,0,0.05,0.04
     return new Intl.NumberFormat(locale, {
       style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2,
     }).format(value);
+  }
+
+  function validSlots(value, size) {
+    return Number.isInteger(value) && value >= 1 && value <= size;
   }
 
   function paintNotice() {
@@ -223,6 +230,13 @@ sample-12,0,0.05,0.04
     $("both").textContent = number(result.inBoth);
     $("only-a").textContent = number(result.onlyA);
     $("only-b").textContent = number(result.onlyB);
+    publicLink.hidden = active.kind !== "sba";
+    if (!publicLink.hidden) {
+      const url = new URL(location.href);
+      url.search = new URLSearchParams({ example: "sba", slots: String(slots) }).toString();
+      url.hash = locale === "zh-CN" ? "zh" : "";
+      publicLink.href = url.href;
+    }
     paintNotice();
   }
 
@@ -283,7 +297,7 @@ sample-12,0,0.05,0.04
     closeMapping();
     active = { prepared, ...source };
     editMapping.hidden = !active.table;
-    slots = Math.min(initialSlots ?? Math.ceil(prepared.size / 10), prepared.size);
+    slots = validSlots(initialSlots, prepared.size) ? initialSlots : Math.ceil(prepared.size / 10);
     notice = undefined;
     render();
   }
@@ -295,7 +309,7 @@ sample-12,0,0.05,0.04
     setSource(synthetic, { kind: "synthetic", filename: "creditvintage-example.csv" }, 3);
   }
 
-  async function openSource(read, kind, filename) {
+  async function openSource(read, kind, filename, initialSlots) {
     const currentLoad = ++pendingLoad;
     closeMapping();
     notice = { key: "loading" };
@@ -306,7 +320,7 @@ sample-12,0,0.05,0.04
       if (currentLoad !== pendingLoad) return;
       table = scoreCompare.readTable(csv);
       const prepared = scoreCompare.prepareTable(table);
-      setSource(prepared, { kind, filename, table: kind === "upload" ? table : undefined });
+      setSource(prepared, { kind, filename, table: kind === "upload" ? table : undefined }, initialSlots);
     } catch (error) {
       if (currentLoad !== pendingLoad) return;
       if (
@@ -324,7 +338,7 @@ sample-12,0,0.05,0.04
   }
 
   function setBudget(value) {
-    if (Number.isInteger(value) && value >= 1 && value <= active.prepared.size) {
+    if (validSlots(value, active.prepared.size)) {
       slots = value;
       if (notice?.key === "budgetError") notice = undefined;
     } else {
@@ -345,11 +359,15 @@ sample-12,0,0.05,0.04
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  $("load-sba").addEventListener("click", () => openSource(async () => {
-    const response = await fetch(publicCsv);
-    if (!response.ok) throw new Error("The SBA evidence CSV is unavailable.");
-    return response.text();
-  }, "sba", "predictions.csv"));
+  function loadSba(initialSlots) {
+    return openSource(async () => {
+      const response = await fetch(publicCsv);
+      if (!response.ok) throw new Error("The SBA evidence CSV is unavailable.");
+      return response.text();
+    }, "sba", "predictions.csv", initialSlots);
+  }
+
+  $("load-sba").addEventListener("click", () => loadSba());
   $("load-example").addEventListener("click", resetExample);
   upload.addEventListener("change", () => {
     const file = upload.files[0];
@@ -400,4 +418,9 @@ sample-12,0,0.05,0.04
   slots = 3;
   displayLanguage();
   $("workspace").hidden = false;
+  const scenario = new URLSearchParams(location.search);
+  if (scenario.get("example") === "sba") {
+    const requested = scenario.get("slots") ?? "";
+    loadSba(/^[1-9]\d*$/.test(requested) ? Number(requested) : undefined);
+  }
 })();

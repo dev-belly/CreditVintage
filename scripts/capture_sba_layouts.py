@@ -105,6 +105,10 @@ def check_brief(
             expect(page.locator("[data-language-link]")).to_have_attribute(
                 "href", re.compile(f"#capacity={capacity}$")
             )
+            tool_url = f"{base_url}/score-compare/?example=sba&slots={reviewed}"
+            expect(page.locator("#open-score-tool")).to_have_attribute(
+                "href", tool_url + ("#zh" if locale == "zh-CN" else "")
+            )
         page.locator('button[data-capacity="10"]').focus()
         page.keyboard.press("Space")
         expect(page.locator('article[data-method="logistic"] .captured')).to_have_text("26")
@@ -323,10 +327,12 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
     page = browser.new_page(viewport={"width": 1440, "height": 1100})
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    app_url = f"{base_url}/score-compare/"
     try:
         page.goto(base_url)
         page.get_by_role("link", name="Compare two risk scores with your own CSV ↗").click()
         expect(page.locator("#source-summary")).to_contain_text("Synthetic example")
+        expect(page.locator("#public-example-link")).to_be_hidden()
         expect(page.locator("#a-captured")).to_have_text("2")
         expect(page.locator("#b-captured")).to_have_text("1")
         page.locator("#load-sba").click()
@@ -337,6 +343,9 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
             page.locator("#slots").press("Tab")
             expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", slots]))
             expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", slots]))
+            expect(page.locator("#public-example-link")).to_have_attribute(
+                "href", f"{app_url}?example=sba&slots={slots}"
+            )
         page.locator("#slots").fill("1000")
         page.locator("#slots").press("Tab")
         expect(page.locator("#a-brier")).to_have_text("0.009011")
@@ -354,9 +363,41 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
         expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
         expect(page.locator("#slots")).to_have_value("1000")
+        expect(page.locator("#public-example-link")).to_have_attribute(
+            "href", f"{app_url}?example=sba&slots=1000#zh"
+        )
         if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
             raise ValueError("The Chinese score comparator overflows a 320 px viewport")
         page.screenshot(path=str(destination / "score-compare-zh-mobile.png"), full_page=True)
+
+        page.goto(f"{base_url}/sba-brief/#capacity=5")
+        page.locator("#open-score-tool").click()
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=500#zh")
+        expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
+        expect(page.locator("#slots")).to_have_value("500")
+        expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", 500]))
+        expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", 500]))
+        page.locator("#slots").fill("2000")
+        page.locator("#slots").press("Tab")
+        page.locator("#public-example-link").click()
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=2000#zh")
+        expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
+        expect(page.locator("#slots")).to_have_value("2000")
+        expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", 2000]))
+        expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", 2000]))
+        page.goto(f"{app_url}?example=sba&slots=10001")
+        expect(page.locator("#source-summary")).to_contain_text("10,000 records")
+        expect(page.locator("#slots")).to_have_value("1000")
+        page.locator("#upload").set_input_files(
+            {
+                "name": "private-sample.csv",
+                "mimeType": "text/csv",
+                "buffer": b"record_id,outcome,score_a,score_b\nA,1,.9,.2\n",
+            }
+        )
+        expect(page.locator("#source-summary")).to_contain_text("private-sample.csv")
+        expect(page.locator("#public-example-link")).to_be_hidden()
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=10001")
 
         offline = (site / "score-compare" / "index.html").as_uri()
         page.goto(offline)

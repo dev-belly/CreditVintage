@@ -39,6 +39,11 @@ Brier 从 0.009011 降到 0.008819，较差排名保留。相同 1,000 个复核
 
 ## 已完成的监控路径与试用入口
 
+[DuckDB-Wasm 的 README](https://github.com/duckdb/duckdb-wasm/blob/main/README.md)
+直接提供浏览器试用入口。[Datasette 的链接](https://docs.datasette.io/en/latest/upgrade_guide.html#new-url-for-sql-queries)
+保留查询条件。CreditVintage 用同样的思路把固定名额报告接到公开评分对比，链接保留所选名额和语言。
+自带 CSV 由浏览器本地处理，分享入口只用于公开样例。
+
 v0.7.0 增加[显式覆盖率规则](FEATURE_POLICY.md)：使用者指定人群、整体或月份、
 特征、最小申请数与最低覆盖比例。规则按整数计数精确判断，小/空人群为证据不足；
 失败和不足都返回退出码 3，并保留可重建的来源、规则和逐项判定。报告核验返回 0

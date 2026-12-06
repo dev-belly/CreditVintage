@@ -10,7 +10,7 @@ recorded charge-offs, compared with **26 of 89** for raw Logistic.
 
 - **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
 - **Reproduce the numbers:** [Download the evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip) and [refit the dated-loan study offline](#try-observed-public-data).
-- **Use your own CSVs:** [Create and validate an editable input case](#start-with-editable-csv-inputs).
+- **Compare scores in your browser:** [Open the 1,000-slot example](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000) · [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh). Open your own score CSV or [train from editable CSV inputs](#start-with-editable-csv-inputs).
 - **Compare models on public credit data:** [Start with the public benchmarks](#try-observed-public-data).
 - **Practice SQL on saved predictions:** [Recalculate all SBA review budgets and queue members](docs/SBA_REVIEW_SQL.md) with SQLite from this source checkout.
 - **Inspect decision-time data and human review:** [Trace source availability](#source-to-prediction-lineage) and [inspect the review workflow](#a-durable-human-review-workflow).
@@ -110,9 +110,9 @@ and SQL files from a source checkout or the source archive.
 
 ### Compare predictions from your own cohort
 
-Open the [browser score comparator](https://dev-belly.github.io/CreditVintage/score-compare/)
-([中文](https://dev-belly.github.io/CreditVintage/score-compare/#zh)). Load the frozen SBA
-predictions or open a CSV with `record_id,outcome,score_a,score_b`. For other headers,
+The SBA brief opens the browser score tool at the selected review budget. A link to
+the public comparison preserves its budget and language. Open a CSV with
+`record_id,outcome,score_a,score_b` to compare your own predictions. For other headers,
 choose the four corresponding columns in the browser. The tool applies the same review
 budget to both rankings and reports event capture, precision, Brier scores, and review-list
 overlap. Export the comparison as JSON to inspect the selected IDs and input columns.
