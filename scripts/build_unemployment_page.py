@@ -46,6 +46,7 @@ COPY = {
         "and {augmented} for the extension.",
         "budget": "At the combined review budget of {slots} loans, the baseline captures "
         "{base} of {total} charge-offs and the model with unemployment captures {augmented}.",
+        "open_score_tool": "Compare the combined review lists in your browser",
         "audit": "Which release was available at funding?",
         "rule": "Select a historical date. Only releases strictly earlier than the funding day "
         "qualify. On a publication day the lookup uses the preceding release.",
@@ -63,6 +64,7 @@ COPY = {
         "charge-offs come from the final retrospective snapshot.",
         "evidence": "Evidence",
         "download": "Download evidence ZIP",
+        "predictions": "Download scores CSV",
         "summary": "Results and protocol JSON",
         "methods": "Method and offline verification",
     },
@@ -87,6 +89,7 @@ COPY = {
         "calibration": "Logistic 的 Brier 分数从基线的 {base} 变为加入失业率后的 {augmented}。",
         "budget": "在合计 {slots} 个复核名额下，两个 Logistic 模型分别捕获 "
         "{base} 和 {augmented} 笔核销，测试集共 {total} 笔核销。",
+        "open_score_tool": "在浏览器对比合并测试组的复核名单",
         "audit": "放款当天可以使用哪期公告？",
         "rule": "选择历史日期，页面仅匹配在放款日之前发布的公告。"
         "若放款日恰逢公告发布，则使用上一期。",
@@ -103,6 +106,7 @@ COPY = {
         "scope": "发布日期规则用于美国劳工统计局的数据。SBA 审批字段和核销结果取自最终回顾性快照。",
         "evidence": "研究证据",
         "download": "下载证据 ZIP",
+        "predictions": "下载评分 CSV",
         "summary": "结果与研究口径 JSON",
         "methods": "研究方法与离线验证",
     },
@@ -121,6 +125,7 @@ MODEL_LABELS = {
 
 def build_unemployment_page(destination: Path) -> dict[str, Any]:
     template = Template(TEMPLATE.read_text(encoding="utf-8"))
+    score_tool_exists = (destination.parent / "score-compare" / "index.html").is_file()
     with TemporaryDirectory() as temporary:
         evidence = Path(temporary) / "evidence"
         summary = write_unemployment_benchmark(evidence)
@@ -165,7 +170,7 @@ def build_unemployment_page(destination: Path) -> dict[str, Any]:
         ).replace("<", "\\u003c")
 
         destination.mkdir()
-        for name in ("evidence.zip", "summary.json"):
+        for name in ("evidence.zip", "summary.json", "predictions.csv"):
             shutil.copyfile(evidence / name, destination / name)
         pooled = cohort_data["all"]
         budget = summary["test_review_budget"]
@@ -205,13 +210,26 @@ def build_unemployment_page(destination: Path) -> dict[str, Any]:
                 base=pooled["metrics"]["logistic_base"]["brier"],
                 augmented=pooled["metrics"]["logistic_bls"]["brier"],
             )
+            score_tool_link = ""
+            if score_tool_exists:
+                fragment = "" if is_english else "#zh"
+                href = (
+                    f"{prefix}../score-compare/?example=sba-unemployment"
+                    f"&slots={budget['slots']}{fragment}"
+                )
+                score_tool_link = (
+                    f'<p><a id="open-score-tool" href="{escape(href)}">'
+                    f"{labels['open_score_tool']}</a></p>"
+                )
             values = template.substitute(
                 labels,
                 lang=language,
                 other_language="zh-CN" if is_english else "en",
                 other_path="zh/index.html" if is_english else "../index.html",
                 evidence_path=prefix + "evidence.zip",
+                predictions_path=prefix + "predictions.csv",
                 summary_path=prefix + "summary.json",
+                score_tool_link=score_tool_link,
                 home_path="../index.html" if is_english else "../../index.html",
                 records=f"{pooled['records']:,}",
                 chargeoffs=pooled["events"],

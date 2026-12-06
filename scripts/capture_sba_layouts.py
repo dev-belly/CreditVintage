@@ -7,6 +7,7 @@ import json
 import re
 import tempfile
 from functools import partial
+from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -104,6 +105,10 @@ def check_brief(
                 raise ValueError("The selected capacity is absent from the scenario URL")
             expect(page.locator("[data-language-link]")).to_have_attribute(
                 "href", re.compile(f"#capacity={capacity}$")
+            )
+            tool_url = f"{base_url}/score-compare/?example=sba&slots={reviewed}"
+            expect(page.locator("#open-score-tool")).to_have_attribute(
+                "href", tool_url + ("#zh" if locale == "zh-CN" else "")
             )
         page.locator('button[data-capacity="10"]').focus()
         page.keyboard.press("Space")
@@ -251,7 +256,7 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
             expect(page.locator("#release-source")).to_be_hidden()
 
             with page.expect_download() as pending:
-                page.locator("a[download]").click()
+                page.locator('a[download="evidence.zip"]').click()
             if pending.value.path().read_bytes() != (directory / "evidence.zip").read_bytes():
                 raise ValueError("The unemployment download differs from the verified evidence ZIP")
 
@@ -314,6 +319,57 @@ def check_unemployment(browser: Browser, site: Path, base_url: str) -> None:
         page.close()
 
 
+def check_unemployment_scores(page: Page, site: Path, base_url: str) -> None:
+    with ZipFile(site / "sba-unemployment" / "evidence.zip") as evidence:
+        scores = evidence.read("predictions.csv")
+        summary = json.loads(evidence.read("summary.json"))
+    budget = summary["test_review_budget"]
+    example_url = f"{base_url}/score-compare/?example=sba-unemployment"
+    for path, language, fragment in (("", "en", ""), ("zh/", "zh-CN", "#zh")):
+        page.goto(f"{base_url}/sba-unemployment/{path}")
+        expect(page.locator('a[download="sba-unemployment-predictions.csv"]')).to_have_attribute(
+            "href", "../predictions.csv" if path else "predictions.csv"
+        )
+        page.locator("#open-score-tool").click()
+        expect(page).to_have_url(f"{example_url}&slots={budget['slots']}{fragment}")
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        expect(page.locator("#unemployment-pair")).to_have_value("logistic")
+        expect(page.locator("#slots")).to_have_value(str(budget["slots"]))
+        expect(page.locator("#a-captured")).to_have_text(str(budget["captured"]["logistic_base"]))
+        expect(page.locator("#b-captured")).to_have_text(str(budget["captured"]["logistic_bls"]))
+
+    page.locator("#unemployment-pair").select_option("isotonic")
+    expect(page.locator("#slots")).to_have_value(str(budget["slots"]))
+    expect(page.locator("#a-captured")).to_have_text(str(budget["captured"]["isotonic_base"]))
+    expect(page.locator("#b-captured")).to_have_text(str(budget["captured"]["isotonic_bls"]))
+    expect(page.locator("#cutoff-a-range")).to_contain_text("24–38 / 89")
+    expect(page.locator("#cutoff-b-range")).to_contain_text("18–29 / 89")
+    page.locator("#slots").fill("750")
+    page.locator("#slots").press("Tab")
+    page.locator("#public-example-link").click()
+    expect(page).to_have_url(f"{example_url}&slots=750&pair=isotonic#zh")
+    expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
+    expect(page.locator("#slots")).to_have_value("750")
+    if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+        raise ValueError("The unemployment comparison overflows a 320 px viewport")
+
+    with page.expect_download() as pending:
+        page.locator("#download-public").click()
+    if pending.value.path().read_bytes() != scores:
+        raise ValueError("The browser download differs from the verified evidence CSV")
+
+    with page.expect_download() as pending:
+        page.locator("#download-results").click()
+    exported = json.loads(pending.value.path().read_text(encoding="utf-8"))
+    rows = list(csv.DictReader(scores.decode("utf-8").splitlines()))
+    for model, field in (("a", "isotonic_base"), ("b", "isotonic_bls")):
+        ranked = sorted(rows, key=lambda row: (-float(row[field]), row["record_id"]))
+        if exported["selectedIds"][model] != [row["record_id"] for row in ranked[:750]]:
+            raise ValueError("The shared comparison did not restore the same review list")
+    if exported["input"]["source"] != f"{base_url}/sba-unemployment/predictions.csv":
+        raise ValueError("The exported comparison must identify its published score file")
+
+
 def check_score_compare(browser: Browser, site: Path, destination: Path, base_url: str) -> None:
     with (site / "sba-credit" / "policy_metrics.csv").open(encoding="utf-8", newline="") as file:
         policies = {
@@ -323,41 +379,100 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
     page = browser.new_page(viewport={"width": 1440, "height": 1100})
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    app_url = f"{base_url}/score-compare/"
     try:
         page.goto(base_url)
         page.get_by_role("link", name="Compare two risk scores with your own CSV ↗").click()
         expect(page.locator("#source-summary")).to_contain_text("Synthetic example")
+        expect(page.locator("#public-example-link")).to_be_hidden()
         expect(page.locator("#a-captured")).to_have_text("2")
         expect(page.locator("#b-captured")).to_have_text("1")
         page.locator("#load-sba").click()
         expect(page.locator("#source-summary")).to_contain_text("10,000 records")
         expect(page.locator("#slots")).to_have_value("1000")
-        for slots in (500, 1000, 2000):
+        for slots, bounds in ((500, "0–24"), (1000, "24–38"), (2000, "24–38")):
             page.locator("#slots").fill(str(slots))
             page.locator("#slots").press("Tab")
             expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", slots]))
             expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", slots]))
+            expect(page.locator("#cutoff-b-range")).to_contain_text(f"{bounds} of 89")
+            expect(page.locator("#public-example-link")).to_have_attribute(
+                "href", f"{app_url}?example=sba&slots={slots}"
+            )
         page.locator("#slots").fill("1000")
         page.locator("#slots").press("Tab")
         expect(page.locator("#a-brier")).to_have_text("0.009011")
         expect(page.locator("#b-brier")).to_have_text("0.008819")
+        expect(page.locator("#cutoff-a-range")).to_contain_text("26 of 89")
+        expect(page.locator("#cutoff-b-group")).to_contain_text("84 of 1,173 equal-score records")
         page.screenshot(path=str(destination / "score-compare-desktop.png"), full_page=True)
         with page.expect_download() as pending:
             page.locator("#download-results").click()
-        downloaded = json.loads(pending.value.path().read_text(encoding="utf-8"))
+        sba_receipt = pending.value.path()
+        sba_scores = site / "sba-credit" / "predictions.csv"
+        downloaded = json.loads(sba_receipt.read_text(encoding="utf-8"))
+        if downloaded["input"]["csvSha256"] != sha256(sba_scores.read_bytes()).hexdigest():
+            raise ValueError("The saved SBA comparison has the wrong CSV fingerprint")
         both = set(downloaded["selectedIds"]["a"]) & set(downloaded["selectedIds"]["b"])
         if downloaded["slots"] != 1000 or len(both) != downloaded["inBoth"]:
             raise ValueError("The saved comparison differs from the selected SBA lists")
+        if downloaded["cutoffAudit"]["b"] != {
+            "score": 0.0199203187,
+            "higherScoreRecords": 916,
+            "higherScoreOutcomes": 24,
+            "equalScoreRecords": 1173,
+            "equalScoreOutcomes": 14,
+            "equalScoreSlots": 84,
+            "minimumCaptured": 24,
+            "maximumCaptured": 38,
+        }:
+            raise ValueError("The comparison export differs from the observed SBA cutoff group")
 
         page.set_viewport_size({"width": 320, "height": 900})
         page.locator("#lang-zh").click()
         expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
         expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
         expect(page.locator("#slots")).to_have_value("1000")
+        expect(page.locator("#cutoff-title")).to_have_text("复核分界同分审计")
+        expect(page.locator("#cutoff-b-range")).to_contain_text("24–38 / 89")
+        expect(page.locator("#public-example-link")).to_have_attribute(
+            "href", f"{app_url}?example=sba&slots=1000#zh"
+        )
         if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
             raise ValueError("The Chinese score comparator overflows a 320 px viewport")
         page.screenshot(path=str(destination / "score-compare-zh-mobile.png"), full_page=True)
 
+        page.goto(f"{base_url}/sba-brief/#capacity=5")
+        page.locator("#open-score-tool").click()
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=500#zh")
+        expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
+        expect(page.locator("#slots")).to_have_value("500")
+        expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", 500]))
+        expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", 500]))
+        page.locator("#slots").fill("2000")
+        page.locator("#slots").press("Tab")
+        page.locator("#public-example-link").click()
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=2000#zh")
+        expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
+        expect(page.locator("#slots")).to_have_value("2000")
+        expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", 2000]))
+        expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", 2000]))
+        page.goto(f"{app_url}?example=sba&slots=10001")
+        expect(page.locator("#source-summary")).to_contain_text("10,000 records")
+        expect(page.locator("#slots")).to_have_value("1000")
+        page.locator("#upload").set_input_files(
+            {
+                "name": "private-sample.csv",
+                "mimeType": "text/csv",
+                "buffer": b"record_id,outcome,score_a,score_b\nA,1,.9,.2\n",
+            }
+        )
+        expect(page.locator("#source-summary")).to_contain_text("private-sample.csv")
+        expect(page.locator("#public-example-link")).to_be_hidden()
+        expect(page.locator("#download-public")).to_be_hidden()
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=10001")
+
+        check_unemployment_scores(page, site, base_url)
         offline = (site / "score-compare" / "index.html").as_uri()
         page.goto(offline)
         requests: list[str] = []
@@ -422,16 +537,50 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#model-b h2")).to_contain_text("isotonic_bls")
         with page.expect_download() as pending:
             page.locator("#download-results").click()
-        remapped = json.loads(pending.value.path().read_text(encoding="utf-8"))
+        mapped_receipt = pending.value.path()
+        remapped = json.loads(mapped_receipt.read_text(encoding="utf-8"))
         if (
             remapped["sourceColumns"]["score_a"] != {"header": "isotonic_base", "column": 6}
             or remapped["sourceColumns"]["score_b"] != {"header": "isotonic_bls", "column": 7}
             or len(remapped["selectedIds"]["a"]) != 500
             or len(remapped["selectedIds"]["b"]) != 500
+            or remapped["input"]["csvSha256"] != sha256(scores).hexdigest()
         ):
-            raise ValueError("The exported comparison lost the selected CSV columns or budget")
+            raise ValueError("The mapped export lost its source fingerprint, columns or budget")
+
+        page.get_by_text("复验已保存的比较", exact=True).click()
+        verification = page.locator("#verification-status")
+        page.locator("#verify-csv").set_input_files(sba_scores)
+        page.locator("#verify-json").set_input_files(sba_receipt)
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("两份有序名单和指标均一致")
+        expect(verification).to_contain_text("CSV 的 SHA-256 指纹一致")
+        if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+            raise ValueError("The saved comparison verifier overflows a 320 px viewport")
+        page.locator("#lang-en").click()
+        expect(verification).to_contain_text("The cutoff audit matches.")
+
+        downloaded["cutoffAudit"]["b"]["maximumCaptured"] -= 1
+        page.locator("#verify-json").set_input_files(
+            {
+                "name": "changed.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(downloaded).encode(),
+            }
+        )
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("cutoffAudit.b.maximumCaptured")
+        expect(verification).to_have_attribute("data-error", "true")
+        page.locator("#verify-csv").set_input_files(
+            {"name": "unemployment-predictions.csv", "mimeType": "text/csv", "buffer": scores}
+        )
+        page.locator("#verify-json").set_input_files(mapped_receipt)
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("The CSV SHA-256 matches.")
+        expect(page.locator("#slots")).to_have_value("500")
+        expect(page.locator("#model-a h2")).to_contain_text("isotonic_base")
         if requests:
-            raise ValueError("Opening a local CSV triggered a network request")
+            raise ValueError("Opening or replaying a local CSV triggered a network request")
         if errors:
             raise ValueError(f"Score comparator JavaScript errors: {errors}")
     finally:

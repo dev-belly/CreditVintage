@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="@@LANG@@">
+<html lang="@@LANG@@" prefix="og: https://ogp.me/ns#">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>@@TITLE@@</title>
   <meta name="description" content="@@DESCRIPTION@@">
+@@SHARE_METADATA@@
   <link rel="canonical" href="@@CANONICAL_URL@@">
   <link rel="alternate" hreflang="zh-CN" href="https://dev-belly.github.io/CreditVintage/sba-brief/">
   <link rel="alternate" hreflang="en" href="https://dev-belly.github.io/CreditVintage/sba-brief/en/">
@@ -91,6 +92,7 @@
   const buttons = [...document.querySelectorAll("button[data-capacity]")];
   const shareStatus = document.getElementById("share-status");
   const shareResult = document.getElementById("share-result");
+  const openScoreTool = document.getElementById("open-score-tool");
   const whole = value => value.toLocaleString("en-US");
   const percent = (numerator, denominator) => `${(100 * numerator / denominator).toFixed(2)}%`;
   let current = 10;
@@ -116,6 +118,11 @@
     const alternate = new URL(languageLink.href);
     alternate.hash = `capacity=${capacity}`;
     languageLink.href = alternate.href;
+    if (openScoreTool) {
+      const toolUrl = new URL(openScoreTool.href);
+      toolUrl.searchParams.set("slots", String(raw.reviewed));
+      openScoreTool.href = toolUrl.href;
+    }
     if (writeHash) history.replaceState(null, "", `#capacity=${capacity}`);
   }
   function fromHash() {

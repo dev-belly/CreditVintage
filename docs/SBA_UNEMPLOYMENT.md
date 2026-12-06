@@ -38,6 +38,10 @@ ranks scores with record ID as the tiebreaker.
 | Isotonic baseline | 0.658399 | 0.016661 | 0.008819 | 24 / 89 |
 | Isotonic with unemployment | 0.666674 | 0.017088 | 0.008982 | 24 / 89 |
 
+[Compare the review lists](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)
+· [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000#zh)
+· [Download the exact score CSV](https://dev-belly.github.io/CreditVintage/sba-unemployment/predictions.csv).
+
 Logistic AUC falls slightly in 2016 and rises in 2017. The pooled AUC change
 is +0.00156, with a paired 95% funding-month bootstrap interval of
 −0.00313 to +0.00601. The logistic Brier score rises by 0.0000934, with an

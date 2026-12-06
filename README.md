@@ -6,11 +6,12 @@
 is a reproducible credit-risk study on 35,000 observed SBA loans. On the same
 2016–2017 holdout and 1,000-loan review budget, independent isotonic calibration
 lowered the Brier score from **0.009011 to 0.008819** and captured **24 of 89**
-recorded charge-offs, compared with **26 of 89** for raw Logistic.
+recorded charge-offs, compared with **26 of 89** for raw Logistic. Both lists
+break score ties by record ID.
 
 - **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
-- **Reproduce the numbers:** [Download the evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip) and [refit the dated-loan study offline](#try-observed-public-data).
-- **Use your own CSVs:** [Create and validate an editable input case](#start-with-editable-csv-inputs).
+- **Reproduce the numbers:** Run the 500-, 1,000- and 2,000-slot comparisons with Python's standard library. [Notebook](examples/sba_review_budget.ipynb) · [Open in Colab](https://colab.research.google.com/github/dev-belly/CreditVintage/blob/main/examples/sba_review_budget.ipynb) · [Evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip).
+- **Compare scores in your browser:** [Open the 1,000-slot example](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000) · [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh). Open your own score CSV or [train from editable CSV inputs](#start-with-editable-csv-inputs).
 - **Compare models on public credit data:** [Start with the public benchmarks](#try-observed-public-data).
 - **Practice SQL on saved predictions:** [Recalculate all SBA review budgets and queue members](docs/SBA_REVIEW_SQL.md) with SQLite from this source checkout.
 - **Inspect decision-time data and human review:** [Trace source availability](#source-to-prediction-lineage) and [inspect the review workflow](#a-durable-human-review-workflow).
@@ -110,21 +111,37 @@ and SQL files from a source checkout or the source archive.
 
 ### Compare predictions from your own cohort
 
-Open the [browser score comparator](https://dev-belly.github.io/CreditVintage/score-compare/)
-([中文](https://dev-belly.github.io/CreditVintage/score-compare/#zh)). Load the frozen SBA
-predictions or open a CSV with `record_id,outcome,score_a,score_b`. For other headers,
+The SBA brief opens the browser score tool at the selected review budget. A public
+comparison link keeps its budget, score pair and language. Open a CSV with
+`record_id,outcome,score_a,score_b` to compare your own predictions. For other headers,
 choose the four corresponding columns in the browser. The tool applies the same review
 budget to both rankings and reports event capture, precision, Brier scores, and review-list
-overlap. Export the comparison as JSON to inspect the selected IDs and input columns.
-Your CSV is processed on your device.
+overlap. **Ties at the review cutoff** shows how many same-score loans compete
+for the final slots and the exact range of event counts over valid tie orders.
+At 1,000 slots in the calibration study, 84 slots go to a group of 1,173 tied
+loans. The resulting isotonic capture ranges from 24 to 38 events out of 89.
+[See the derivation and fixed-budget results](docs/SBA_CREDIT.md#ties-at-the-review-cutoff).
+Save the comparison JSON and original score CSV. In **Verify a saved comparison**,
+open both files to recalculate the ordered review lists, metrics and cutoff audit
+on your device. New exports from the HTTPS tool include the CSV's SHA-256, so the
+verifier also checks that the source file's bytes match. It reports which checks
+are available for older exports. A copy of the repository can verify the same
+files from the command line with Node.js 18 or later:
 
-Try a second pair using `predictions.csv` from the [unemployment evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-unemployment/evidence.zip).
-Choose `record_id`, `chargeoff_24m`, `logistic_base`, and `logistic_bls`. Use
-**Change CSV columns** to switch to `isotonic_base` and `isotonic_bls` with the same
-review budget.
+```sh
+node scripts/verify_score_comparison.cjs predictions.csv creditvintage-comparison.json
+```
+
+Open the SBA unemployment comparison [in English](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)
+or [简体中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000#zh).
+Switch **Score pair** from Logistic to Independent isotonic to compare the same loans
+at the current budget. Download the four score columns together in the
+[predictions CSV](https://dev-belly.github.io/CreditVintage/sba-unemployment/predictions.csv)
+or get the full [unemployment evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-unemployment/evidence.zip).
 
 From a checkout, open `docs/score-compare/index.html` for the synthetic example and local
-CSV support. The hosted version can also load the published SBA cohort.
+CSV support. The hosted version can load either SBA study, with a CSV download for
+each.
 
 The larger [UCI credit-card experiment](docs/CARD_CREDIT.md) uses **30,000
 observed records**, five frozen 18,000/6,000/6,000 train/calibration/test splits,

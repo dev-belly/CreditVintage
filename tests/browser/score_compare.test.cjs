@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const test = require("node:test");
 const engine = require("../../docs/score-compare/compare.js");
 
@@ -49,11 +50,55 @@ test("overlap prefixes match direct intersections at every review size", () => {
   }
 });
 
+test("cutoff bounds match every shortlist that respects score order", () => {
+  const rows = [
+    { id: "top", outcome: 1, a: 0.8000000001, b: 0.5 },
+    { id: "a", outcome: 0, a: 0.8, b: 0.5 },
+    { id: "b", outcome: 1, a: 0.8, b: 0.5 },
+    { id: "c", outcome: 1, a: 0.8, b: 0.5 },
+    { id: "bottom", outcome: 0, a: 0.7, b: 0.5 },
+  ];
+  const prepared = engine.prepare(header + rows.map(
+    ({ id, outcome, a, b }) => [id, outcome, a, b].join(","),
+  ).join("\n"));
+  for (let slots = 1; slots <= rows.length; slots += 1) {
+    const result = engine.compare(prepared, slots);
+    for (const key of ["a", "b"]) {
+      const captures = [];
+      for (let mask = 1; mask < (1 << rows.length); mask += 1) {
+        const selected = rows.filter((_, index) => mask & (1 << index));
+        if (selected.length !== slots) continue;
+        const remaining = rows.filter((_, index) => !(mask & (1 << index)));
+        if (selected.some((row) => remaining.some((other) => other[key] > row[key]))) continue;
+        captures.push(selected.reduce((total, row) => total + row.outcome, 0));
+      }
+      const audit = result.cutoffAudit[key];
+      assert.equal(audit.minimumCaptured, Math.min(...captures));
+      assert.equal(audit.maximumCaptured, Math.max(...captures));
+      assert.ok(captures.includes(result[key].captured));
+    }
+  }
+  const receipt = engine.exportComparison(prepared, 3);
+  assert.deepEqual(receipt.selectedIds.a, ["top", "a", "b"]);
+  assert.deepEqual(receipt.cutoffAudit.a, {
+    score: 0.8,
+    higherScoreRecords: 1,
+    higherScoreOutcomes: 1,
+    equalScoreRecords: 3,
+    equalScoreOutcomes: 2,
+    equalScoreSlots: 2,
+    minimumCaptured: 2,
+    maximumCaptured: 3,
+  });
+});
+
 test("defines precision with no events and leaves capture undefined", () => {
   const prepared = engine.prepare("record_id,chargeoff_24m,logistic,isotonic\ny,0,0.4,0.25\n");
   assert.equal(prepared.format, "sba");
   assert.equal(engine.compare(prepared, 1).a.precision, 0);
   assert.equal(engine.compare(prepared, 1).a.captureRate, null);
+  assert.equal(engine.compare(prepared, 1).cutoffAudit.a.minimumCaptured, 0);
+  assert.equal(engine.compare(prepared, 1).cutoffAudit.a.maximumCaptured, 0);
   for (const slots of [0, -1, 1.5, 2, NaN]) {
     assert.throws(() => engine.compare(prepared, slots), RangeError);
   }
@@ -107,4 +152,54 @@ test("validates manual mappings and points to invalid selected data rows", () =>
     assert.throws(() => engine.prepareTable(table, selection), { code: "mapping", row: null });
   }
   assert.throws(() => engine.prepareTable(table, [0, 1, 2, 3]), { code: "probability", row: 2 });
+});
+
+test("replays a mapped export using byte identity and original column positions", () => {
+  const csv = "\uFEFFOutcome,Estimate,Loan,Estimate\r\n1,.9,甲,.2\r\n0,.8,乙,.8\r\n";
+  const digest = (source) => createHash("sha256").update(source).digest("hex");
+  const csvSha256 = digest(csv);
+  const prepared = engine.prepareTable(engine.readTable(csv), [2, 0, 1, 3]);
+  const receipt = engine.exportComparison(prepared, 1, { csvSha256 });
+  assert.deepEqual(engine.verifyComparison(csv, receipt, csvSha256), {
+    rows: 2, slots: 1, cutoffAudit: true, csvSha256Verified: true,
+  });
+  const normalized = csv.replaceAll("\r\n", "\n");
+  assert.throws(() => engine.verifyComparison(normalized, receipt, digest(normalized)), {
+    code: "fingerprint",
+  });
+  assert.throws(() => engine.verifyComparison(csv, receipt), { code: "digestUnavailable" });
+  receipt.sourceColumns.score_b.column = 3;
+  assert.throws(() => engine.verifyComparison(csv, receipt, csvSha256), {
+    code: "mismatch", field: "sourceColumns.score_b",
+  });
+});
+
+test("detects changes to an ordered queue, metrics or the cutoff bounds in a saved result", () => {
+  const csv = header + "i,1,.8,.5\nj,0,.8,.5\nk,1,.8,.5\n";
+  const receipt = engine.exportComparison(engine.prepare(csv), 2);
+  for (const [field, edit] of [
+    ["selectedIds.a[0]", (saved) => saved.selectedIds.a.reverse()],
+    ["b.precision", (saved) => { saved.b.precision = 0; }],
+    ["cutoffAudit.b.maximumCaptured", (saved) => { saved.cutoffAudit.b.maximumCaptured -= 1; }],
+  ]) {
+    const changed = structuredClone(receipt);
+    edit(changed);
+    assert.throws(() => engine.verifyComparison(csv, changed), { code: "mismatch", field });
+  }
+  const csvSha256 = createHash("sha256").update(csv).digest("hex");
+  receipt.input = { csvSha256 };
+  delete receipt.cutoffAudit;
+  assert.throws(() => engine.verifyComparison(csv, receipt, csvSha256), {
+    code: "mismatch", field: "cutoffAudit",
+  });
+});
+
+test("replays older exports and reports when no cutoff audit or fingerprint was saved", () => {
+  const csv = header + "x,0,.9,.1\n";
+  const { cutoffAudit, ...receipt } = engine.exportComparison(engine.prepare(csv), 1);
+  assert.deepEqual(engine.verifyComparison(csv, receipt), {
+    rows: 1, slots: 1, cutoffAudit: false, csvSha256Verified: false,
+  });
+  assert.throws(() => engine.verifyComparison(csv, { ...receipt, slots: 2 }), { code: "budget" });
+  assert.throws(() => engine.verifyComparison(csv, null), { code: "schema" });
 });
