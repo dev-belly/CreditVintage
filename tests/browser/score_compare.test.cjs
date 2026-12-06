@@ -203,3 +203,27 @@ test("replays older exports and reports when no cutoff audit or fingerprint was 
   assert.throws(() => engine.verifyComparison(csv, { ...receipt, slots: 2 }), { code: "budget" });
   assert.throws(() => engine.verifyComparison(csv, null), { code: "schema" });
 });
+
+test("uses Score A only within equal Score B values and replays the chosen order", () => {
+  const csv = header + "a,0,.6,.9\nb,1,.8,.9\nc,0,.8,.9\nd,1,.95,.8\n";
+  const prepared = engine.prepare(csv);
+  const reranked = engine.withScoreATieBreak(prepared);
+  const byId = engine.exportComparison(prepared, 1);
+  const byScoreA = engine.exportComparison(reranked, 1);
+  assert.deepEqual(byScoreA.selectedIds.a, byId.selectedIds.a);
+  assert.deepEqual(byId.selectedIds.b, ["a"]);
+  assert.deepEqual(engine.exportComparison(reranked, 4).selectedIds.b, ["b", "c", "a", "d"]);
+  assert.equal(byScoreA.b.captured, 1);
+  assert.equal(byScoreA.b.brier, byId.b.brier);
+  assert.deepEqual(byScoreA.cutoffAudit, byId.cutoffAudit);
+  assert.equal(byScoreA.bTieBreak, "score_a");
+  assert.equal(byId.bTieBreak, undefined);
+  assert.equal(engine.verifyComparison(csv, byScoreA).cutoffAudit, true);
+  assert.throws(() => engine.verifyComparison(csv, { ...byScoreA, bTieBreak: "outcome" }), {
+    code: "mismatch", field: "bTieBreak",
+  });
+  const { bTieBreak, ...withoutRule } = byScoreA;
+  assert.throws(() => engine.verifyComparison(csv, withoutRule), {
+    code: "mismatch", field: "ranking",
+  });
+});

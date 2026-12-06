@@ -134,7 +134,7 @@ hyperparameter selection or broader populations. Both test years remain visible.
 
 ### Ties at the review cutoff
 
-All review lists use descending score and ascending record ID. When the final
+The reference review lists use descending score and ascending record ID. When the final
 slots cut through a group of equal scores, the chosen ordering can change the
 number of recorded events captured at the same budget.
 
@@ -156,6 +156,26 @@ the events with strictly higher scores to both ends. These bounds enumerate
 score-consistent selections on the held-out cohort using observed outcomes.
 The browser comparator recalculates them as the budget changes and exports
 the counts in `cutoffAudit`, alongside the actual ranked record IDs.
+
+### Break calibrated ties with the original score
+
+Isotonic calibration can assign equal probabilities to loans with different
+raw scores. For the frozen SBA predictions, sort by calibrated probability,
+then raw Logistic probability, then record ID. This uses the raw score only
+within a calibrated tie and reproduces the full 10,000-loan Logistic ranking.
+The calibrated Brier score stays **0.008819** because the probabilities stay
+the same. [scikit-learn's calibration guide](https://scikit-learn.org/stable/modules/calibration.html).
+
+| Review slots | Isotonic with ID ties | Isotonic with raw score then ID | Shared with Logistic after using raw score |
+| ---: | ---: | ---: | ---: |
+| 500 | 17 | 14 | 500 |
+| 1,000 | 24 | 26 | 1,000 |
+| 2,000 | 37 | 38 | 2,000 |
+
+The experiment holds the same scores, outcomes and cohort fixed. In the
+comparator, choose **Higher Raw Logistic, then record ID** for isotonic ties.
+Share links and saved JSON keep that rule so the ordered queue can be reproduced.
+[Open the 1,000-slot experiment](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000&b-ties=score-a) · [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000&b-ties=score-a#zh) · [Notebook](../examples/sba_review_budget.ipynb).
 
 ## Portable evidence and verifier
 
