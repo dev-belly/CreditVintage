@@ -7,6 +7,7 @@ import json
 import re
 import tempfile
 from functools import partial
+from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -407,7 +408,11 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         page.screenshot(path=str(destination / "score-compare-desktop.png"), full_page=True)
         with page.expect_download() as pending:
             page.locator("#download-results").click()
-        downloaded = json.loads(pending.value.path().read_text(encoding="utf-8"))
+        sba_receipt = pending.value.path()
+        sba_scores = site / "sba-credit" / "predictions.csv"
+        downloaded = json.loads(sba_receipt.read_text(encoding="utf-8"))
+        if downloaded["input"]["csvSha256"] != sha256(sba_scores.read_bytes()).hexdigest():
+            raise ValueError("The saved SBA comparison has the wrong CSV fingerprint")
         both = set(downloaded["selectedIds"]["a"]) & set(downloaded["selectedIds"]["b"])
         if downloaded["slots"] != 1000 or len(both) != downloaded["inBoth"]:
             raise ValueError("The saved comparison differs from the selected SBA lists")
@@ -532,16 +537,50 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#model-b h2")).to_contain_text("isotonic_bls")
         with page.expect_download() as pending:
             page.locator("#download-results").click()
-        remapped = json.loads(pending.value.path().read_text(encoding="utf-8"))
+        mapped_receipt = pending.value.path()
+        remapped = json.loads(mapped_receipt.read_text(encoding="utf-8"))
         if (
             remapped["sourceColumns"]["score_a"] != {"header": "isotonic_base", "column": 6}
             or remapped["sourceColumns"]["score_b"] != {"header": "isotonic_bls", "column": 7}
             or len(remapped["selectedIds"]["a"]) != 500
             or len(remapped["selectedIds"]["b"]) != 500
+            or remapped["input"]["csvSha256"] != sha256(scores).hexdigest()
         ):
-            raise ValueError("The exported comparison lost the selected CSV columns or budget")
+            raise ValueError("The mapped export lost its source fingerprint, columns or budget")
+
+        page.get_by_text("复验已保存的比较", exact=True).click()
+        verification = page.locator("#verification-status")
+        page.locator("#verify-csv").set_input_files(sba_scores)
+        page.locator("#verify-json").set_input_files(sba_receipt)
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("两份有序名单和指标均一致")
+        expect(verification).to_contain_text("CSV 的 SHA-256 指纹一致")
+        if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+            raise ValueError("The saved comparison verifier overflows a 320 px viewport")
+        page.locator("#lang-en").click()
+        expect(verification).to_contain_text("The cutoff audit matches.")
+
+        downloaded["cutoffAudit"]["b"]["maximumCaptured"] -= 1
+        page.locator("#verify-json").set_input_files(
+            {
+                "name": "changed.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(downloaded).encode(),
+            }
+        )
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("cutoffAudit.b.maximumCaptured")
+        expect(verification).to_have_attribute("data-error", "true")
+        page.locator("#verify-csv").set_input_files(
+            {"name": "unemployment-predictions.csv", "mimeType": "text/csv", "buffer": scores}
+        )
+        page.locator("#verify-json").set_input_files(mapped_receipt)
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("The CSV SHA-256 matches.")
+        expect(page.locator("#slots")).to_have_value("500")
+        expect(page.locator("#model-a h2")).to_contain_text("isotonic_base")
         if requests:
-            raise ValueError("Opening a local CSV triggered a network request")
+            raise ValueError("Opening or replaying a local CSV triggered a network request")
         if errors:
             raise ValueError(f"Score comparator JavaScript errors: {errors}")
     finally:

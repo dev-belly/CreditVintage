@@ -142,7 +142,25 @@
         <div><dt id="only-b-label"></dt><dd id="only-b"></dd></div>
       </dl>
       <button id="download-results" type="button" data-copy="export">Export comparison JSON</button>
-      <p class="muted" data-copy="exportHelp">The download includes the cutoff audit, ranking rule and selected record IDs.</p>
+      <p class="muted" data-copy="exportHelp">Keep the JSON and the original scores CSV to reproduce this comparison.</p>
+      <details>
+        <summary data-copy="verifyTitle">Verify a saved comparison</summary>
+        <form id="verify-comparison" aria-describedby="verify-help">
+          <p id="verify-help" class="muted" data-copy="verifyHelp">Choose the scores CSV and the exported JSON. Verification runs on your device.</p>
+          <div class="upload-row">
+            <div>
+              <label for="verify-csv" data-copy="verifyCsv">Original scores CSV</label>
+              <input id="verify-csv" type="file" accept=".csv,text/csv" required>
+            </div>
+            <div>
+              <label for="verify-json" data-copy="verifyJson">Exported comparison JSON</label>
+              <input id="verify-json" type="file" accept=".json,application/json" required>
+            </div>
+          </div>
+          <button id="verify-submit" type="submit" data-copy="verifyButton">Recompute and verify</button>
+          <p id="verification-status" class="notice" role="status"></p>
+        </form>
+      </details>
     </section>
     <p class="footnote" data-copy="metricsHelp">Capture uses all observed outcomes as its denominator. Precision uses the review list. Brier is the average squared probability error over the full cohort.</p>
   </div>

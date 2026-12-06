@@ -63,6 +63,7 @@ code { color: var(--ink); overflow-wrap: anywhere; }
 #unemployment-pair, .mapping-grid select { min-height: 42px; max-width: 100%; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); background: #fff; }
 .mapping-grid select { display: block; width: 100%; min-width: 0; margin-top: .25rem; }
 .notice { margin-top: .6rem; font-weight: 600; font-size: .9rem; }
+.notice:empty { margin: 0; }
 .notice[data-error="true"] { color: #8b370e; }
 .budget-panel { display: grid; grid-template-columns: 1fr auto minmax(4.5rem, 6.25rem); align-items: center; gap: .6rem .8rem; }
 .budget-panel p { color: var(--muted); font-size: .9rem; }

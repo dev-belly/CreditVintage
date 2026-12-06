@@ -47,7 +47,27 @@
       overlap: "Review-list overlap",
       both: "In both lists",
       export: "Export comparison JSON",
-      exportHelp: "The download includes the cutoff audit, ranking rule and selected record IDs.",
+      exportHelp: "Keep the JSON and the original scores CSV to reproduce this comparison.",
+      verifyTitle: "Verify a saved comparison",
+      verifyHelp: "Choose the scores CSV and the exported JSON. Verification runs on your device.",
+      verifyCsv: "Original scores CSV",
+      verifyJson: "Exported comparison JSON",
+      verifyButton: "Recompute and verify",
+      verifyLoading: "Recomputing the comparison…",
+      verifyPassed: "Both ordered review lists and the metrics match for {slots} slots and {rows} records.",
+      verifyAudit: "The cutoff audit matches.",
+      verifyLegacyAudit: "The saved export has no cutoff audit.",
+      verifyDigest: "The CSV SHA-256 matches.",
+      verifyLegacyDigest: "The saved export has no CSV fingerprint.",
+      verifyErrors: {
+        schema: "Choose a CreditVintage comparison JSON export.",
+        budget: "The saved review budget is outside this CSV's cohort size.",
+        mismatch: "The saved result differs at {field}.",
+        fingerprint: "This CSV differs from the original file. Choose the exact CSV used for export.",
+        digestUnavailable: "Open the HTTPS score tool or use the Node verifier to check the CSV fingerprint.",
+        json: "The comparison file is not valid JSON.",
+        file: "The CSV or JSON file could not be read.",
+      },
       metricsHelp: "Capture uses all observed outcomes as its denominator. Precision uses the review list. Brier is the average squared probability error over the full cohort.",
       synthetic: "Synthetic example",
       studyName: "SBA holdout, 2016–2017",
@@ -121,7 +141,27 @@
       overlap: "复核名单重合情况",
       both: "两份名单均选中",
       export: "导出比较结果 JSON",
-      exportHelp: "导出包含分界同分审计、排序规则和选中的记录编号。",
+      exportHelp: "保留 JSON 和原始评分 CSV，即可复验这次比较。",
+      verifyTitle: "复验已保存的比较",
+      verifyHelp: "选中评分 CSV 和导出的 JSON。文件在当前设备上复验。",
+      verifyCsv: "原始评分 CSV",
+      verifyJson: "导出的比较 JSON",
+      verifyButton: "重新计算并复验",
+      verifyLoading: "正在重算比较结果…",
+      verifyPassed: "已从 {rows} 条记录重算 {slots} 个名额的结果。两份有序名单和指标均一致。",
+      verifyAudit: "分界同分审计一致。",
+      verifyLegacyAudit: "这份导出未附分界同分审计。",
+      verifyDigest: "CSV 的 SHA-256 指纹一致。",
+      verifyLegacyDigest: "这份导出未附 CSV 指纹。",
+      verifyErrors: {
+        schema: "请选择 CreditVintage 导出的比较 JSON。",
+        budget: "保存的复核名额超出此 CSV 的记录数。",
+        mismatch: "保存的结果在 {field} 处不一致。",
+        fingerprint: "CSV 指纹与原文件不同。请选择导出时使用的同一份 CSV。",
+        digestUnavailable: "请打开 HTTPS 版评分工具，或使用 Node 命令验证 CSV 指纹。",
+        json: "比较文件的 JSON 格式无效。",
+        file: "暂时无法读取所选的 CSV 或 JSON 文件。",
+      },
       metricsHelp: "事件捕获率以全部已观察事件为分母。精确率以复核名单笔数为分母。Brier 是全组样本的平均概率平方误差。",
       synthetic: "合成样例",
       studyName: "SBA 独立测试组，2016–2017 年",
@@ -177,6 +217,9 @@ sample-12,0,0.05,0.04
   const publicLinks = $("public-links");
   const pairSelect = $("unemployment-pair");
   const mappingForm = $("column-mapping");
+  const verifyForm = $("verify-comparison");
+  const verifyCsv = $("verify-csv");
+  const verifyJson = $("verify-json");
   const editMapping = $("edit-mapping");
   const mappingFields = [
     [$("map-id"), ["record_id"]],
@@ -204,6 +247,7 @@ sample-12,0,0.05,0.04
   let pendingLoad = 0;
   let mapping;
   let notice;
+  let verification;
 
   function fill(template, values) {
     return template.replace(/\{([a-z]+)\}/g, (_, name) => values[name]);
@@ -224,6 +268,11 @@ sample-12,0,0.05,0.04
     return Number.isInteger(value) && value >= 1 && value <= size;
   }
 
+  function describeInputError(error, text) {
+    const message = text.errors[error.code];
+    return error.row ? fill(text.inputLine, { line: error.row, message }) : message;
+  }
+
   function paintNotice() {
     const element = $("notice");
     const text = copy[locale];
@@ -232,12 +281,29 @@ sample-12,0,0.05,0.04
     if (!notice) {
       element.textContent = "";
     } else if (notice.input) {
-      const message = text.errors[notice.input.code];
-      element.textContent = notice.input.row
-        ? fill(text.inputLine, { line: notice.input.row, message })
-        : message;
+      element.textContent = describeInputError(notice.input, text);
     } else {
       element.textContent = fill(text[notice.key], { rows: number(active.prepared.size) });
+    }
+  }
+
+  function paintVerification() {
+    const element = $("verification-status");
+    const text = copy[locale];
+    element.dataset.error = String(Boolean(verification?.error || verification?.input));
+    if (verification?.result) {
+      const { rows, slots, cutoffAudit, csvSha256Verified } = verification.result;
+      element.textContent = [
+        fill(text.verifyPassed, { rows: number(rows), slots: number(slots) }),
+        cutoffAudit ? text.verifyAudit : text.verifyLegacyAudit,
+        csvSha256Verified ? text.verifyDigest : text.verifyLegacyDigest,
+      ].join(" ");
+    } else if (verification?.input) {
+      element.textContent = describeInputError(verification.input, text);
+    } else if (verification?.error) {
+      element.textContent = fill(text.verifyErrors[verification.error], { field: verification.field });
+    } else {
+      element.textContent = verification?.loading ? text.verifyLoading : "";
     }
   }
 
@@ -332,6 +398,7 @@ sample-12,0,0.05,0.04
       element.textContent = text[element.dataset.copy];
     }
     paintMapping();
+    paintVerification();
     render();
   }
 
@@ -344,8 +411,9 @@ sample-12,0,0.05,0.04
     }
   }
 
-  function openMapping(table, filename, previous) {
-    mapping = { table, filename };
+  function openMapping(source, previous) {
+    mapping = source;
+    const { table } = source;
     const normalized = table.names.map((name) => name.toLowerCase());
     mappingFields.forEach(([select, aliases], role) => {
       const options = table.names.map((name, index) => (
@@ -381,7 +449,19 @@ sample-12,0,0.05,0.04
     render();
   }
 
+  async function csvFingerprint(bytes) {
+    const crypto = globalThis.crypto?.subtle;
+    if (!crypto) return undefined;
+    try {
+      const hash = await crypto.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    } catch {
+      return undefined;
+    }
+  }
+
   const synthetic = scoreCompare.prepare(example);
+  const syntheticFingerprint = csvFingerprint(new TextEncoder().encode(example));
 
   function resetExample() {
     pendingLoad += 1;
@@ -403,21 +483,24 @@ sample-12,0,0.05,0.04
     notice = { key: "loading" };
     paintNotice();
     let table;
+    let csvSha256;
     try {
-      const csv = await read();
+      const bytes = await read();
       if (currentLoad !== pendingLoad) return;
-      table = scoreCompare.readTable(csv);
+      csvSha256 = await csvFingerprint(bytes);
+      if (currentLoad !== pendingLoad) return;
+      table = scoreCompare.readTable(new TextDecoder().decode(bytes));
       const pairs = kind === "sba-unemployment" ? prepareUnemployment(table) : undefined;
       const prepared = pairs ? pairs[pair] : scoreCompare.prepareTable(table);
       const mappingTable = kind === "upload" ? table : undefined;
-      setSource(prepared, { ...source, table: mappingTable, pairs }, initialSlots);
+      setSource(prepared, { ...source, table: mappingTable, pairs, csvSha256 }, initialSlots);
     } catch (error) {
       if (currentLoad !== pendingLoad) return;
       if (
         kind === "upload" && error instanceof scoreCompare.InputError &&
         error.code === "headers" && table?.names.length >= 4 && table.records.length
       ) {
-        openMapping(table, filename);
+        openMapping({ table, filename, csvSha256 });
         return;
       }
       notice = error instanceof scoreCompare.InputError
@@ -454,7 +537,7 @@ sample-12,0,0.05,0.04
     return openSource(async () => {
       const response = await fetch(study.csv);
       if (!response.ok) throw new Error("The published scores are unavailable.");
-      return response.text();
+      return response.arrayBuffer();
     }, { kind, filename: study.filename, pair }, initialSlots);
   }
 
@@ -473,7 +556,7 @@ sample-12,0,0.05,0.04
     const file = upload.files[0];
     if (!file) return;
     upload.value = "";
-    openSource(() => file.text(), { kind: "upload", filename: file.name });
+    openSource(() => file.arrayBuffer(), { kind: "upload", filename: file.name });
   });
   mappingForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -499,19 +582,52 @@ sample-12,0,0.05,0.04
   });
   editMapping.addEventListener("click", () => {
     pendingLoad += 1;
-    openMapping(active.table, active.filename, active.prepared.columns);
+    const { table, filename, csvSha256 } = active;
+    openMapping({ table, filename, csvSha256 }, active.prepared.columns);
   });
   numberInput.addEventListener("change", () => setBudget(numberInput.valueAsNumber));
   range.addEventListener("input", () => setBudget(range.valueAsNumber));
   $("download-example").addEventListener("click", () => {
     saveFile("creditvintage-example.csv", example, "text/csv;charset=utf-8");
   });
-  $("download-results").addEventListener("click", () => {
+  $("download-results").addEventListener("click", async () => {
     const input = { kind: active.kind, filename: active.filename };
     const study = publicStudies.get(active.kind);
     if (study) input.source = study.csv.href;
     const evidence = scoreCompare.exportComparison(active.prepared, slots, input);
+    const csvSha256 = input.kind === "synthetic" ? await syntheticFingerprint : active.csvSha256;
+    if (csvSha256) input.csvSha256 = csvSha256;
     saveFile("creditvintage-comparison.json", JSON.stringify(evidence, null, 2) + "\n", "application/json");
+  });
+  verifyForm.addEventListener("change", () => {
+    verification = undefined;
+    paintVerification();
+  });
+  verifyForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const [csvFile, jsonFile] = [verifyCsv.files[0], verifyJson.files[0]];
+    if (!csvFile || !jsonFile) return;
+    for (const control of verifyForm.elements) control.disabled = true;
+    verification = { loading: true };
+    paintVerification();
+    try {
+      const [bytes, json] = await Promise.all([csvFile.arrayBuffer(), jsonFile.text()]);
+      const receipt = JSON.parse(json);
+      const digest = receipt?.input?.csvSha256 === undefined ? undefined : await csvFingerprint(bytes);
+      const result = scoreCompare.verifyComparison(new TextDecoder().decode(bytes), receipt, digest);
+      verification = { result };
+    } catch (error) {
+      if (error instanceof scoreCompare.InputError) {
+        verification = { input: error };
+      } else if (error instanceof scoreCompare.ReplayError) {
+        verification = { error: error.code, field: error.field };
+      } else {
+        verification = { error: error instanceof SyntaxError ? "json" : "file" };
+      }
+    } finally {
+      for (const control of verifyForm.elements) control.disabled = false;
+      paintVerification();
+    }
   });
   window.addEventListener("hashchange", displayLanguage);
 

@@ -9,6 +9,15 @@ const scoreCompare = (() => {
     }
   }
 
+  class ReplayError extends Error {
+    constructor(code, field = null) {
+      super(field ? `${code} (${field})` : code);
+      this.code = code;
+      this.field = field;
+    }
+  }
+
+  const comparisonSchema = "creditvintage-score-comparison-v1";
   const schemas = {
     generic: ["record_id", "outcome", "score_a", "score_b"],
     sba: ["record_id", "chargeoff_24m", "logistic", "isotonic"],
@@ -234,7 +243,7 @@ const scoreCompare = (() => {
 
   function exportComparison(prepared, slots, input) {
     return {
-      schema: "creditvintage-score-comparison-v1",
+      schema: comparisonSchema,
       input,
       inputColumns: prepared.sourceColumns
         ? Object.values(prepared.sourceColumns).map(({ header }) => header)
@@ -249,7 +258,64 @@ const scoreCompare = (() => {
     };
   }
 
-  return { InputError, prepare, readTable, prepareTable, compare, exportComparison };
+  function checkField(expected, actual, field) {
+    if (expected === actual) return;
+    if (Array.isArray(expected) && Array.isArray(actual) && expected.length === actual.length) {
+      expected.forEach((value, index) => checkField(value, actual[index], `${field}[${index}]`));
+      return;
+    }
+    if (expected && typeof expected === "object" && !Array.isArray(expected) &&
+        actual && typeof actual === "object" && !Array.isArray(actual)) {
+      for (const [key, value] of Object.entries(expected)) {
+        checkField(value, actual[key], `${field}.${key}`);
+      }
+      return;
+    }
+    // Engines may round squared errors differently before aggregating the Brier score.
+    if ((field === "a.brier" || field === "b.brier") && typeof actual === "number" &&
+        actual >= 0 && actual <= 1 && Math.abs(expected - actual) <= 1e-12) return;
+    throw new ReplayError("mismatch", field);
+  }
+
+  function verifyComparison(csv, receipt, csvSha256) {
+    if (receipt?.schema !== comparisonSchema) throw new ReplayError("schema");
+    const fingerprint = receipt.input?.csvSha256;
+    const hasFingerprint = fingerprint !== undefined;
+    if (hasFingerprint) {
+      if (typeof fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(fingerprint)) {
+        throw new ReplayError("mismatch", "input.csvSha256");
+      }
+      if (!csvSha256) throw new ReplayError("digestUnavailable");
+      if (fingerprint !== csvSha256) throw new ReplayError("fingerprint");
+    }
+
+    const table = readTable(csv);
+    const selection = Object.hasOwn(receipt, "sourceColumns")
+      ? schemas.generic.map((role) => {
+        const source = receipt.sourceColumns?.[role];
+        const column = source?.column;
+        if (!Number.isInteger(column) || column < 1 || column > table.names.length ||
+            source.header !== table.names[column - 1]) {
+          throw new ReplayError("mismatch", `sourceColumns.${role}`);
+        }
+        return column - 1;
+      })
+      : undefined;
+    const prepared = prepareTable(table, selection);
+    const { slots } = receipt;
+    if (!Number.isInteger(slots) || slots < 1 || slots > prepared.size) {
+      throw new ReplayError("budget");
+    }
+    const { input, cutoffAudit, ...result } = exportComparison(prepared, slots);
+    const hasCutoffAudit = Object.hasOwn(receipt, "cutoffAudit");
+    if (hasFingerprint || hasCutoffAudit) checkField(cutoffAudit, receipt.cutoffAudit, "cutoffAudit");
+    for (const [field, value] of Object.entries(result)) {
+      checkField(value, receipt[field], field);
+    }
+    return { rows: prepared.size, slots, cutoffAudit: hasCutoffAudit, csvSha256Verified: hasFingerprint };
+  }
+
+  return { InputError, ReplayError, prepare, readTable, prepareTable, compare, exportComparison, verifyComparison };
 })();
 
 if (typeof module === "object" && module.exports) module.exports = scoreCompare;

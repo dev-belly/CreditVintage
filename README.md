@@ -121,8 +121,16 @@ for the final slots and the exact range of event counts over valid tie orders.
 At 1,000 slots in the calibration study, 84 slots go to a group of 1,173 tied
 loans. The resulting isotonic capture ranges from 24 to 38 events out of 89.
 [See the derivation and fixed-budget results](docs/SBA_CREDIT.md#ties-at-the-review-cutoff).
-The JSON export includes the cutoff audit, selected IDs and input columns.
-Your CSV is processed on your device.
+Save the comparison JSON and original score CSV. In **Verify a saved comparison**,
+open both files to recalculate the ordered review lists, metrics and cutoff audit
+on your device. New exports from the HTTPS tool include the CSV's SHA-256, so the
+verifier also checks that the source file's bytes match. It reports which checks
+are available for older exports. A copy of the repository can verify the same
+files from the command line with Node.js 18 or later:
+
+```sh
+node scripts/verify_score_comparison.cjs predictions.csv creditvintage-comparison.json
+```
 
 Open the SBA unemployment comparison [in English](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)
 or [简体中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000#zh).
