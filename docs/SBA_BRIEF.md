@@ -27,6 +27,10 @@ Python 与 SQL 示例文件；只安装发布的 wheel 不会得到这些文件�
 完整九组表格、证据链接、研究限制和安装命令。两页设置各自的 canonical 及
 双向语言声明，方便读者打开需要的版本。
 
+站点首页和两份速览都提供分享预览。两份速览使用各自语言的标题、摘要和替代文本。
+[预览图](share/sba-study.png) 展示固定 1,000 个复核名额的结果，数据来自
+`policy_metrics.csv`。从速览复制的链接仍保留当前选择的复核名额。
+
 The English entry uses the same frozen study, methods, targets, capacities and
 aggregate evidence as the Chinese entry. Language switching preserves the
 selected capacity. The browser handles aggregates only; no model training,

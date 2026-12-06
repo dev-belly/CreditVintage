@@ -41,7 +41,14 @@ def test_brief_counts_from_independent_prediction_ranking(source, tmp_path):
             r'<script type="application/json" id="study-data">(.*?)</script>', page, re.S
         )
         assert embedded is not None and json.loads(embedded.group(1)) == data
-        assert f'<html lang="{locale}">' in page
+        assert f'<html lang="{locale}" ' in page
+        preview = dict(re.findall(r'<meta property="(og:[^"]+)" content="([^"]+)">', page))
+        suffix = "" if locale == "zh-CN" else "en/"
+        root = "https://dev-belly.github.io/CreditVintage/"
+        assert preview["og:url"] == f"{root}sba-brief/{suffix}"
+        assert preview["og:locale"] == ("zh_CN" if locale == "zh-CN" else "en_US")
+        assert preview["og:image"] == f"{root}share/sba-study.png"
+        assert all(value in preview["og:image:alt"] for value in ("1,000", "26", "24", "89"))
         assert "@@" not in page
         assert page.count('<article class="result-card ') == 3
     assert checked["source_refitted"] is True and checked["fixed_comparisons"] == 9

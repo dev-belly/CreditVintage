@@ -31,6 +31,10 @@ COPY = {
             "两分钟读懂 35,000 笔真实 SBA 贷款研究：切换固定复核名额，"
             "比较模型、校准、精确率和事件捕获率。无需安装。"
         ),
+        "share_image_alt": (
+            "每种模型复核 {reviewed} 笔贷款。原始 Logistic 捕获 {raw}/{events} 笔记录核销，"
+            "独立保序校准捕获 {calibrated}/{events} 笔。"
+        ),
         "events": "笔事件",
         "meter": "{method}捕获事件数",
         "precision": "精确率 / Precision",
@@ -58,6 +62,10 @@ COPY = {
         "description": (
             "Explore a 35,000-loan SBA study in two minutes. Compare fixed review budgets, "
             "raw and calibrated scores, precision and event capture. No installation."
+        ),
+        "share_image_alt": (
+            "At {reviewed} review slots per model, raw Logistic captured {raw} of {events} "
+            "recorded charge-offs and independent isotonic captured {calibrated}."
         ),
         "events": "recorded events",
         "meter": "{method}: captured events",
@@ -197,9 +205,10 @@ def render_page(
         + "</tr>"
         for method in METHODS
     )
+    initial = {row["method"]: row for row in policies if row["capacity_percent"] == 10}
     cards = []
     for method in METHODS:
-        row = next(x for x in policies if x["method"] == method and x["capacity_percent"] == 10)
+        row = initial[method]
         cards.append(
             f'<article class="result-card {method}" data-method="{method}">'
             f'<h3>{cell(labels[method])}</h3><p class="found"><strong class="captured">'
@@ -216,7 +225,7 @@ def render_page(
             f"{cell(copy['outside'].format(outside=row['total_events'] - row['captured']))}</p>"
             "</article>"
         )
-    raw = next(x for x in policies if x["method"] == "logistic" and x["capacity_percent"] == 10)
+    raw = initial["logistic"]
     initial_status = copy["status"].format(
         reviewed=f"{raw['reviewed']:,}", test_records=f"{data['test_records']:,}"
     )
@@ -242,11 +251,35 @@ def render_page(
     ui_json = json.dumps(copy, ensure_ascii=False, allow_nan=False)
     ui_json = ui_json.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     suffix = "" if locale == "zh-CN" else "en/"
+    site_url = "https://dev-belly.github.io/CreditVintage/"
+    canonical_url = f"{site_url}sba-brief/{suffix}"
+    share_properties = {
+        "og:type": "website",
+        "og:site_name": "CreditVintage",
+        "og:url": canonical_url,
+        "og:title": copy["title"],
+        "og:description": copy["description"],
+        "og:locale": "zh_CN" if locale == "zh-CN" else "en_US",
+        "og:image": f"{site_url}share/sba-study.png",
+        "og:image:type": "image/png",
+        "og:image:width": "1280",
+        "og:image:height": "640",
+        "og:image:alt": copy["share_image_alt"].format(
+            reviewed=f"{raw['reviewed']:,}",
+            raw=raw["captured"],
+            events=raw["total_events"],
+            calibrated=initial["isotonic"]["captured"],
+        ),
+    }
     replacements = {
         "@@LANG@@": locale,
         "@@TITLE@@": cell(copy["title"]),
         "@@DESCRIPTION@@": cell(copy["description"]),
-        "@@CANONICAL_URL@@": f"https://dev-belly.github.io/CreditVintage/sba-brief/{suffix}",
+        "@@CANONICAL_URL@@": canonical_url,
+        "@@SHARE_METADATA@@": "\n".join(
+            f'  <meta property="{name}" content="{cell(value)}">'
+            for name, value in share_properties.items()
+        ),
         "@@BRIEF_DATA@@": script_data,
         "@@UI_COPY@@": ui_json,
         "@@INITIAL_STATUS@@": cell(initial_status),
