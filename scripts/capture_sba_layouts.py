@@ -350,6 +350,12 @@ def check_unemployment_scores(page: Page, site: Path, base_url: str) -> None:
     expect(page).to_have_url(f"{example_url}&slots=750&pair=isotonic#zh")
     expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
     expect(page.locator("#slots")).to_have_value("750")
+    page.route(f"{base_url}/sba-unemployment/predictions.csv", lambda route: route.abort(), times=1)
+    page.reload()
+    expect(page.locator("#notice")).to_contain_text("同一研究重试")
+    page.locator("#load-unemployment").click()
+    expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
+    expect(page.locator("#slots")).to_have_value("750")
     if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
         raise ValueError("The unemployment comparison overflows a 320 px viewport")
 

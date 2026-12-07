@@ -85,7 +85,7 @@
       inputLine: "Line {line}. {message}",
       loading: "Reading the selected scores…",
       budgetError: "Enter a whole number from 1 to {rows}.",
-      unavailable: "The published scores could not be loaded. The synthetic example and local CSV import are available.",
+      unavailable: "The published scores could not be loaded. Select the same study to try again, use the synthetic example, or open a local CSV.",
       fileError: "This file could not be opened. Choose a CSV and try again.",
       errors: {
         csv: "Check the CSV quote marks.",
@@ -182,7 +182,7 @@
       inputLine: "第 {line} 行。{message}",
       loading: "正在读取评分数据…",
       budgetError: "请输入 1 到 {rows} 之间的整数。",
-      unavailable: "暂时读不到公开评分。可以继续使用合成样例或打开本地 CSV。",
+      unavailable: "暂时读不到公开评分。请选择同一研究重试，也可以使用合成样例或打开本地 CSV。",
       fileError: "暂时无法打开这个文件。请选择 CSV 后重试。",
       errors: {
         csv: "请检查 CSV 的引号格式。",
@@ -501,7 +501,8 @@ sample-12,0,0.05,0.04
     const { kind, filename, pair } = source;
     const currentLoad = ++pendingLoad;
     closeMapping();
-    notice = { key: "loading" };
+    const studyRequest = publicStudies.has(kind) ? { kind, initialSlots, pair } : undefined;
+    notice = { key: "loading", studyRequest };
     paintNotice();
     let table;
     let csvSha256;
@@ -525,8 +526,8 @@ sample-12,0,0.05,0.04
         return;
       }
       notice = error instanceof scoreCompare.InputError
-        ? { input: error, error: true }
-        : { key: publicStudies.has(kind) ? "unavailable" : "fileError", error: true };
+        ? { input: error, error: true, studyRequest }
+        : { key: studyRequest ? "unavailable" : "fileError", error: true, studyRequest };
       paintNotice();
     }
   }
@@ -562,8 +563,17 @@ sample-12,0,0.05,0.04
     }, { kind, filename: study.filename, pair }, initialSlots);
   }
 
-  $("load-sba").addEventListener("click", () => loadStudy("sba"));
-  $("load-unemployment").addEventListener("click", () => loadStudy("sba-unemployment"));
+  function loadStudyFromButton(kind) {
+    const request = notice?.studyRequest;
+    if (request?.kind === kind) {
+      loadStudy(kind, request.initialSlots, request.pair);
+      return;
+    }
+    loadStudy(kind);
+  }
+
+  $("load-sba").addEventListener("click", () => loadStudyFromButton("sba"));
+  $("load-unemployment").addEventListener("click", () => loadStudyFromButton("sba-unemployment"));
   pairSelect.addEventListener("change", () => {
     if (!active.pairs) return;
     pendingLoad += 1;
