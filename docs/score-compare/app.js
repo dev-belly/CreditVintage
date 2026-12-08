@@ -253,6 +253,7 @@ sample-12,0,0.05,0.04
   let active;
   let slots;
   let pendingLoad = 0;
+  let retryStudy;
   let mapping;
   let notice;
   let verification;
@@ -464,6 +465,7 @@ sample-12,0,0.05,0.04
   function setSource(prepared, source, initialSlots) {
     closeMapping();
     active = { prepared, ...source };
+    retryStudy = undefined;
     editMapping.hidden = !active.table;
     slots = validSlots(initialSlots, prepared.size) ? initialSlots : Math.ceil(prepared.size / 10);
     notice = undefined;
@@ -501,8 +503,9 @@ sample-12,0,0.05,0.04
     const { kind, filename, pair } = source;
     const currentLoad = ++pendingLoad;
     closeMapping();
-    const studyRequest = publicStudies.has(kind) ? { kind, initialSlots, pair } : undefined;
-    notice = { key: "loading", studyRequest };
+    const isPublicStudy = publicStudies.has(kind);
+    retryStudy = isPublicStudy ? { kind, initialSlots, pair, load: currentLoad } : undefined;
+    notice = { key: "loading" };
     paintNotice();
     let table;
     let csvSha256;
@@ -526,8 +529,8 @@ sample-12,0,0.05,0.04
         return;
       }
       notice = error instanceof scoreCompare.InputError
-        ? { input: error, error: true, studyRequest }
-        : { key: studyRequest ? "unavailable" : "fileError", error: true, studyRequest };
+        ? { input: error, error: true }
+        : { key: isPublicStudy ? "unavailable" : "fileError", error: true };
       paintNotice();
     }
   }
@@ -564,8 +567,8 @@ sample-12,0,0.05,0.04
   }
 
   function loadStudyFromButton(kind) {
-    const request = notice?.studyRequest;
-    if (request?.kind === kind) {
+    const request = retryStudy;
+    if (request?.kind === kind && request.load === pendingLoad) {
       loadStudy(kind, request.initialSlots, request.pair);
       return;
     }
