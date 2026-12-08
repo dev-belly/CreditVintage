@@ -632,7 +632,11 @@ sample-12,0,0.05,0.04
     const evidence = scoreCompare.exportComparison(currentRanking(), slots, input);
     const csvSha256 = input.kind === "synthetic" ? await syntheticFingerprint : active.csvSha256;
     if (csvSha256) input.csvSha256 = csvSha256;
-    saveFile("creditvintage-comparison.json", JSON.stringify(evidence, null, 2) + "\n", "application/json");
+    const pair = input.kind === "sba-unemployment" ? active.pair : null;
+    const tieBreak = bTieSelect.value === "score-a" ? "score-a-ties" : null;
+    const publicName = [input.kind, pair, evidence.slots, tieBreak].filter(Boolean).join("-");
+    const filename = study ? `creditvintage-${publicName}-comparison.json` : "creditvintage-comparison.json";
+    saveFile(filename, JSON.stringify(evidence, null, 2) + "\n", "application/json");
   });
   verifyForm.addEventListener("change", () => {
     verification = undefined;

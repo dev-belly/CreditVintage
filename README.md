@@ -132,7 +132,7 @@ are available for older exports. A copy of the repository can verify the same
 files from the command line with Node.js 18 or later:
 
 ```sh
-node scripts/verify_score_comparison.cjs predictions.csv creditvintage-comparison.json
+node scripts/verify_score_comparison.cjs predictions.csv creditvintage-sba-1000-comparison.json
 ```
 
 Open the SBA unemployment comparison [in English](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)
