@@ -146,6 +146,63 @@ nulls and per-metric valid counts. Intervals condition on this sample and
 these fitted models; they do not cover source revisions, training uncertainty,
 hyperparameter selection or broader populations. Both test years remain visible.
 
+### Compare against the calibration rate
+
+How much better is the calibrated model than giving every loan the same
+probability from a more recent cohort? Use the 2013 calibration rate of
+42 / 5,000 (0.84%). Those outcomes matured before any of the test loans
+were funded. This is a **post-hoc sensitivity check**. It leaves the frozen
+training-rate benchmark, predictions and review queues unchanged.
+
+| Test Brier score or difference | Value |
+| --- | ---: |
+| Constant 2013 rate | 0.008821040 |
+| Isotonic | 0.008818629 |
+| Isotonic minus constant 2013 rate | −0.000002411 |
+| Paired 95% interval by funding month | [−0.000049270, +0.000046385] |
+
+The isotonic fit beats raw Logistic on this loss, but its advantage over the
+updated constant is small and the interval spans zero. A single rate cannot
+prioritize one loan over another. Evaluate the review queue separately.
+
+The [notebook](../examples/sba_review_budget.ipynb) recomputes the point
+estimate from individual predictions. To check the interval, put the
+[published evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip)
+in the working directory as `evidence.zip` and run the following with Python
+3.12. Each resample uses the **same** repeated months for both losses. Only
+the event and record counts are needed for the constant loss. The 2013 rate
+stays fixed across all 300 draws, so this interval describes test-month
+variation conditional on the fitted scores and the chosen baseline.
+
+```python
+import csv
+import json
+from io import TextIOWrapper
+from statistics import quantiles
+from zipfile import ZipFile
+
+with ZipFile("evidence.zip") as bundle:
+    summary = json.loads(bundle.read("summary.json"))
+    with TextIOWrapper(bundle.open("bootstrap.csv"), encoding="utf-8") as stream:
+        draws = [r for r in csv.DictReader(stream) if r["method"] == "isotonic"]
+
+cal = summary["cohorts"]["calibration"]
+p = cal["events"] / cal["records"]
+
+def constant_brier(events, n):
+    return (events * (1 - p)**2 + (n - events) * p**2) / n
+
+test = summary["cohorts"]["test"]
+baseline = constant_brier(test["events"], test["records"])
+delta = summary["test_metrics"]["isotonic"]["brier"] - baseline
+paired = [float(r["brier"]) - constant_brier(int(r["events"]), int(r["records"]))
+          for r in draws]
+assert len(paired) == summary["bootstrap"]["requested_replicates"] == 300
+q = quantiles(paired, n=40, method="inclusive")
+print(f"Rate {p:.2%}  Brier {baseline:.9f}  Difference {delta:+.9f}")
+print(f"Paired 95% interval [{q[0]:+.9f}, {q[-1]:+.9f}]")
+```
+
 ### Ties at the review cutoff
 
 The reference review lists use descending score and ascending record ID. When the final

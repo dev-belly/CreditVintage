@@ -408,6 +408,19 @@ sample-12,0,0.05,0.04
     paintNotice();
   }
 
+  // Keep refresh and address-bar sharing in sync with the public comparison.
+  // Private filenames, column selections and local budgets never enter the URL.
+  function syncPublicAddress() {
+    if (publicLinks.hidden || location.href === publicLink.href) return;
+    if (location.protocol !== "https:" && location.protocol !== "http:") return;
+    try {
+      history.replaceState(history.state, "", publicLink.href);
+    } catch (error) {
+      // Some embedded pages restrict history. The explicit share link still works.
+      if (error.name !== "SecurityError") throw error;
+    }
+  }
+
   function displayLanguage() {
     locale = location.hash === "#zh" ? "zh-CN" : "en";
     const text = copy[locale];
@@ -470,6 +483,7 @@ sample-12,0,0.05,0.04
     slots = validSlots(initialSlots, prepared.size) ? initialSlots : Math.ceil(prepared.size / 10);
     notice = undefined;
     render();
+    syncPublicAddress();
   }
 
   async function csvFingerprint(bytes) {
@@ -584,6 +598,7 @@ sample-12,0,0.05,0.04
     active.prepared = active.pairs[active.pair];
     notice = undefined;
     render();
+    syncPublicAddress();
   });
   $("load-example").addEventListener("click", resetExample);
   upload.addEventListener("change", () => {
@@ -619,9 +634,17 @@ sample-12,0,0.05,0.04
     const { table, filename, csvSha256 } = active;
     openMapping({ table, filename, csvSha256 }, active.prepared.columns);
   });
-  numberInput.addEventListener("change", () => setBudget(numberInput.valueAsNumber));
+  numberInput.addEventListener("change", () => {
+    setBudget(numberInput.valueAsNumber);
+    syncPublicAddress();
+  });
   range.addEventListener("input", () => setBudget(range.valueAsNumber));
-  bTieSelect.addEventListener("change", render);
+  // Commit the URL once at the end of a drag.
+  range.addEventListener("change", syncPublicAddress);
+  bTieSelect.addEventListener("change", () => {
+    render();
+    syncPublicAddress();
+  });
   $("download-example").addEventListener("click", () => {
     saveFile("creditvintage-example.csv", example, "text/csv;charset=utf-8");
   });

@@ -346,8 +346,9 @@ def check_unemployment_scores(page: Page, site: Path, base_url: str) -> None:
     expect(page.locator("#cutoff-b-range")).to_contain_text("18–29 / 89")
     page.locator("#slots").fill("750")
     page.locator("#slots").press("Tab")
-    page.locator("#public-example-link").click()
     expect(page).to_have_url(f"{example_url}&slots=750&pair=isotonic#zh")
+    page.reload()
+    expect(page.locator("#both")).to_have_text("585")
     expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
     expect(page.locator("#slots")).to_have_value("750")
     page.route(f"{base_url}/sba-unemployment/predictions.csv", lambda route: route.abort(), times=1)
@@ -472,7 +473,8 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         page.locator("#b-ties").select_option("score-a")
         share = f"{app_url}?example=sba&slots=1000&b-ties=score-a#zh"
         expect(page.locator("#public-example-link")).to_have_attribute("href", share)
-        page.locator("#public-example-link").click()
+        expect(page).to_have_url(share)
+        page.reload()
         expect(page).to_have_url(share)
         expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
         expect(page.locator("#b-ties")).to_have_value("score-a")
@@ -497,6 +499,9 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         page.goto(f"{app_url}?example=sba&slots=10001")
         expect(page.locator("#source-summary")).to_contain_text("10,000 records")
         expect(page.locator("#slots")).to_have_value("1000")
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=1000")
+        page.locator("#budget-range").press("ArrowRight")
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=1001")
         page.locator("#upload").set_input_files(
             {
                 "name": "private-sample.csv",
@@ -507,7 +512,7 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#source-summary")).to_contain_text("private-sample.csv")
         expect(page.locator("#public-example-link")).to_be_hidden()
         expect(page.locator("#download-public")).to_be_hidden()
-        expect(page).to_have_url(f"{app_url}?example=sba&slots=10001")
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=1001")
 
         check_unemployment_scores(page, site, base_url)
         offline = (site / "score-compare" / "index.html").as_uri()
