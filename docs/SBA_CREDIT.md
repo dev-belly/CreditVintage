@@ -18,7 +18,7 @@ Python 3.12+ in a virtual environment; installation needs internet. Evaluation
 and refitting then work offline, without PITBridge or a source checkout.
 
 ```text
-python -m pip install https://github.com/dev-belly/CreditVintage/releases/download/v0.8.2/creditvintage_research-0.8.2-py3-none-any.whl
+python -m pip install https://github.com/dev-belly/CreditVintage/releases/download/v0.9.0/creditvintage_research-0.9.0-py3-none-any.whl
 python -m creditvintage sba-benchmark --out outputs/sba-credit
 python -m creditvintage verify-sba outputs/sba-credit
 ```
@@ -28,6 +28,20 @@ Open `outputs/sba-credit/index.html`. Verification returns `status: verified`,
 and zero repeated borrower group keys. Exit 0 means execution/verification
 succeeded; exit 2 means invalid input, evidence or output. Choose a new output
 directory on repeat; prior evidence is never overwritten.
+
+### Verify the published evidence
+
+Save the public evidence ZIP as `sba-evidence/evidence.zip` in a new
+`sba-evidence` directory. Run both commands from its parent directory with
+the installed release. [Download evidence.zip](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip).
+
+```text
+python -m zipfile -e sba-evidence/evidence.zip sba-evidence
+python -m creditvintage verify-sba sba-evidence
+```
+
+Keep the original archive next to the extracted `manifest.json`. The verifier
+checks both when it refits the models.
 
 To practice the same fixed-budget calculations in SQL, use the current
 checkout's [SQLite exercise](SBA_REVIEW_SQL.md). It checks all nine policy rows
@@ -132,9 +146,66 @@ nulls and per-metric valid counts. Intervals condition on this sample and
 these fitted models; they do not cover source revisions, training uncertainty,
 hyperparameter selection or broader populations. Both test years remain visible.
 
+### Compare against the calibration rate
+
+How much better is the calibrated model than giving every loan the same
+probability from a more recent cohort? Use the 2013 calibration rate of
+42 / 5,000 (0.84%). Those outcomes matured before any of the test loans
+were funded. This is a **post-hoc sensitivity check**. It leaves the frozen
+training-rate benchmark, predictions and review queues unchanged.
+
+| Test Brier score or difference | Value |
+| --- | ---: |
+| Constant 2013 rate | 0.008821040 |
+| Isotonic | 0.008818629 |
+| Isotonic minus constant 2013 rate | −0.000002411 |
+| Paired 95% interval by funding month | [−0.000049270, +0.000046385] |
+
+The isotonic fit beats raw Logistic on this loss, but its advantage over the
+updated constant is small and the interval spans zero. A single rate cannot
+prioritize one loan over another. Evaluate the review queue separately.
+
+The [notebook](../examples/sba_review_budget.ipynb) recomputes the point
+estimate from individual predictions. To check the interval, put the
+[published evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip)
+in the working directory as `evidence.zip` and run the following with Python
+3.12. Each resample uses the **same** repeated months for both losses. Only
+the event and record counts are needed for the constant loss. The 2013 rate
+stays fixed across all 300 draws, so this interval describes test-month
+variation conditional on the fitted scores and the chosen baseline.
+
+```python
+import csv
+import json
+from io import TextIOWrapper
+from statistics import quantiles
+from zipfile import ZipFile
+
+with ZipFile("evidence.zip") as bundle:
+    summary = json.loads(bundle.read("summary.json"))
+    with TextIOWrapper(bundle.open("bootstrap.csv"), encoding="utf-8") as stream:
+        draws = [r for r in csv.DictReader(stream) if r["method"] == "isotonic"]
+
+cal = summary["cohorts"]["calibration"]
+p = cal["events"] / cal["records"]
+
+def constant_brier(events, n):
+    return (events * (1 - p)**2 + (n - events) * p**2) / n
+
+test = summary["cohorts"]["test"]
+baseline = constant_brier(test["events"], test["records"])
+delta = summary["test_metrics"]["isotonic"]["brier"] - baseline
+paired = [float(r["brier"]) - constant_brier(int(r["events"]), int(r["records"]))
+          for r in draws]
+assert len(paired) == summary["bootstrap"]["requested_replicates"] == 300
+q = quantiles(paired, n=40, method="inclusive")
+print(f"Rate {p:.2%}  Brier {baseline:.9f}  Difference {delta:+.9f}")
+print(f"Paired 95% interval [{q[0]:+.9f}, {q[-1]:+.9f}]")
+```
+
 ### Ties at the review cutoff
 
-All review lists use descending score and ascending record ID. When the final
+The reference review lists use descending score and ascending record ID. When the final
 slots cut through a group of equal scores, the chosen ordering can change the
 number of recorded events captured at the same budget.
 
@@ -156,6 +227,26 @@ the events with strictly higher scores to both ends. These bounds enumerate
 score-consistent selections on the held-out cohort using observed outcomes.
 The browser comparator recalculates them as the budget changes and exports
 the counts in `cutoffAudit`, alongside the actual ranked record IDs.
+
+### Break calibrated ties with the original score
+
+Isotonic calibration can assign equal probabilities to loans with different
+raw scores. For the frozen SBA predictions, sort by calibrated probability,
+then raw Logistic probability, then record ID. This uses the raw score only
+within a calibrated tie and reproduces the full 10,000-loan Logistic ranking.
+The calibrated Brier score stays **0.008819** because the probabilities stay
+the same. [scikit-learn's calibration guide](https://scikit-learn.org/stable/modules/calibration.html).
+
+| Review slots | Isotonic with ID ties | Isotonic with raw score then ID | Shared with Logistic after using raw score |
+| ---: | ---: | ---: | ---: |
+| 500 | 17 | 14 | 500 |
+| 1,000 | 24 | 26 | 1,000 |
+| 2,000 | 37 | 38 | 2,000 |
+
+The experiment holds the same scores, outcomes and cohort fixed. In the
+comparator, choose **Higher Raw Logistic, then record ID** for isotonic ties.
+Share links and saved JSON keep that rule so the ordered queue can be reproduced.
+[Open the 1,000-slot experiment](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000&b-ties=score-a) · [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000&b-ties=score-a#zh) · [Notebook](../examples/sba_review_budget.ipynb).
 
 ## Portable evidence and verifier
 

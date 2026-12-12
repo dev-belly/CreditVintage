@@ -346,8 +346,18 @@ def check_unemployment_scores(page: Page, site: Path, base_url: str) -> None:
     expect(page.locator("#cutoff-b-range")).to_contain_text("18–29 / 89")
     page.locator("#slots").fill("750")
     page.locator("#slots").press("Tab")
-    page.locator("#public-example-link").click()
     expect(page).to_have_url(f"{example_url}&slots=750&pair=isotonic#zh")
+    page.reload()
+    expect(page.locator("#both")).to_have_text("585")
+    expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
+    expect(page.locator("#slots")).to_have_value("750")
+    page.route(f"{base_url}/sba-unemployment/predictions.csv", lambda route: route.abort(), times=1)
+    page.reload()
+    expect(page.locator("#notice")).to_contain_text("同一研究重试")
+    page.locator("#slots").fill("750")
+    page.locator("#slots").press("Tab")
+    expect(page.locator("#notice")).to_contain_text("1 到 12")
+    page.locator("#load-unemployment").click()
     expect(page.locator("#unemployment-pair")).to_have_value("isotonic")
     expect(page.locator("#slots")).to_have_value("750")
     if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
@@ -428,6 +438,25 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         }:
             raise ValueError("The comparison export differs from the observed SBA cutoff group")
 
+        page.locator("#b-ties").select_option("score-a")
+        expect(page.locator("#b-ties-score-a")).to_have_text("Higher Raw Logistic, then record ID")
+        expect(page.locator("#b-captured")).to_have_text("26")
+        expect(page.locator("#both")).to_have_text("1,000")
+        expect(page.locator("#b-brier")).to_have_text("0.008819")
+        expect(page.locator("#cutoff-b-range")).to_contain_text("24–38 of 89")
+        with page.expect_download() as pending:
+            page.locator("#download-results").click()
+        retied_receipt = pending.value.path()
+        retied = json.loads(retied_receipt.read_text(encoding="utf-8"))
+        if (
+            retied["bTieBreak"] != "score_a"
+            or retied["selectedIds"]["b"] != downloaded["selectedIds"]["a"]
+            or retied["cutoffAudit"] != downloaded["cutoffAudit"]
+        ):
+            raise ValueError("The saved Score A tie order does not reproduce the expected queue")
+        page.locator("#b-ties").select_option("record-id")
+        expect(page.locator("#b-captured")).to_have_text("24")
+
         page.set_viewport_size({"width": 320, "height": 900})
         page.locator("#lang-zh").click()
         expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
@@ -441,6 +470,16 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
             raise ValueError("The Chinese score comparator overflows a 320 px viewport")
         page.screenshot(path=str(destination / "score-compare-zh-mobile.png"), full_page=True)
+        page.locator("#b-ties").select_option("score-a")
+        share = f"{app_url}?example=sba&slots=1000&b-ties=score-a#zh"
+        expect(page.locator("#public-example-link")).to_have_attribute("href", share)
+        expect(page).to_have_url(share)
+        page.reload()
+        expect(page).to_have_url(share)
+        expect(page.locator("#source-summary")).to_contain_text("SBA 独立测试组")
+        expect(page.locator("#b-ties")).to_have_value("score-a")
+        expect(page.locator("#b-ties-label")).to_have_text("独立保序校准的同分排序")
+        expect(page.locator("#b-captured")).to_have_text("26")
 
         page.goto(f"{base_url}/sba-brief/#capacity=5")
         page.locator("#open-score-tool").click()
@@ -460,6 +499,9 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         page.goto(f"{app_url}?example=sba&slots=10001")
         expect(page.locator("#source-summary")).to_contain_text("10,000 records")
         expect(page.locator("#slots")).to_have_value("1000")
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=1000")
+        page.locator("#budget-range").press("ArrowRight")
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=1001")
         page.locator("#upload").set_input_files(
             {
                 "name": "private-sample.csv",
@@ -470,7 +512,7 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#source-summary")).to_contain_text("private-sample.csv")
         expect(page.locator("#public-example-link")).to_be_hidden()
         expect(page.locator("#download-public")).to_be_hidden()
-        expect(page).to_have_url(f"{app_url}?example=sba&slots=10001")
+        expect(page).to_have_url(f"{app_url}?example=sba&slots=1001")
 
         check_unemployment_scores(page, site, base_url)
         offline = (site / "score-compare" / "index.html").as_uri()
@@ -559,6 +601,9 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
             raise ValueError("The saved comparison verifier overflows a 320 px viewport")
         page.locator("#lang-en").click()
         expect(verification).to_contain_text("The cutoff audit matches.")
+        page.locator("#verify-json").set_input_files(retied_receipt)
+        page.locator("#verify-submit").click()
+        expect(verification).to_contain_text("Both ordered review lists and the metrics match")
 
         downloaded["cutoffAudit"]["b"]["maximumCaptured"] -= 1
         page.locator("#verify-json").set_input_files(

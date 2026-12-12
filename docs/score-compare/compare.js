@@ -137,10 +137,12 @@ const scoreCompare = (() => {
     return { format, rows, columns, sourceColumns };
   }
 
-  function rank(rows, key) {
+  function rank(rows, key, secondary) {
     const ordered = [...rows].sort((left, right) => {
       const byScore = right[key] - left[key];
       if (byScore) return byScore;
+      const bySecondary = secondary ? right[secondary] - left[secondary] : 0;
+      if (bySecondary) return bySecondary;
       if (left.id === right.id) return 0;
       return left.id < right.id ? -1 : 1;
     });
@@ -153,20 +155,32 @@ const scoreCompare = (() => {
     return { ordered, cumulative, brier: error / ordered.length };
   }
 
-  function prepareTable(table, selection) {
-    const { format, rows, columns, sourceColumns } = parse(table, selection);
-    const a = rank(rows, "a");
-    const b = rank(rows, "b");
-    const overlap = new Uint32Array(rows.length + 1);
+  function overlapPrefixes(a, b) {
+    const overlap = new Uint32Array(a.ordered.length + 1);
     const bPositions = new Map(b.ordered.map((row, index) => [row.id, index + 1]));
     a.ordered.forEach((row, index) => {
       // A record enters both lists at the later of its two positions.
       overlap[Math.max(index + 1, bPositions.get(row.id))] += 1;
     });
-    for (let slots = 1; slots <= rows.length; slots += 1) {
+    for (let slots = 1; slots < overlap.length; slots += 1) {
       overlap[slots] += overlap[slots - 1];
     }
+    return overlap;
+  }
+
+  function prepareTable(table, selection) {
+    const { format, rows, columns, sourceColumns } = parse(table, selection);
+    const a = rank(rows, "a");
+    const b = rank(rows, "b");
+    const overlap = overlapPrefixes(a, b);
     return { format, columns, sourceColumns, size: rows.length, events: a.cumulative[rows.length], a, b, overlap };
+  }
+
+  function withScoreATieBreak(prepared) {
+    const { a } = prepared;
+    // Changing the queue order leaves the probabilities and the cohort Brier score intact.
+    const b = { ...rank(a.ordered, "b", "a"), brier: prepared.b.brier };
+    return { ...prepared, b, overlap: overlapPrefixes(a, b), bTieBreak: "score_a" };
   }
 
   function prepare(source) {
@@ -249,7 +263,10 @@ const scoreCompare = (() => {
         ? Object.values(prepared.sourceColumns).map(({ header }) => header)
         : [...schemas[prepared.format]],
       ...(prepared.sourceColumns && { sourceColumns: prepared.sourceColumns }),
-      ranking: "Descending probability, then ascending record ID",
+      ...(prepared.bTieBreak && { bTieBreak: prepared.bTieBreak }),
+      ranking: prepared.bTieBreak
+        ? "Descending probability. Score B ties use descending Score A. Final ties use ascending record ID."
+        : "Descending probability, then ascending record ID",
       ...compare(prepared, slots),
       selectedIds: {
         a: prepared.a.ordered.slice(0, slots).map((row) => row.id),
@@ -279,6 +296,10 @@ const scoreCompare = (() => {
 
   function verifyComparison(csv, receipt, csvSha256) {
     if (receipt?.schema !== comparisonSchema) throw new ReplayError("schema");
+    const scoreATieBreak = Object.hasOwn(receipt, "bTieBreak");
+    if (scoreATieBreak && receipt.bTieBreak !== "score_a") {
+      throw new ReplayError("mismatch", "bTieBreak");
+    }
     const fingerprint = receipt.input?.csvSha256;
     const hasFingerprint = fingerprint !== undefined;
     if (hasFingerprint) {
@@ -301,7 +322,8 @@ const scoreCompare = (() => {
         return column - 1;
       })
       : undefined;
-    const prepared = prepareTable(table, selection);
+    const base = prepareTable(table, selection);
+    const prepared = scoreATieBreak ? withScoreATieBreak(base) : base;
     const { slots } = receipt;
     if (!Number.isInteger(slots) || slots < 1 || slots > prepared.size) {
       throw new ReplayError("budget");
@@ -315,7 +337,10 @@ const scoreCompare = (() => {
     return { rows: prepared.size, slots, cutoffAudit: hasCutoffAudit, csvSha256Verified: hasFingerprint };
   }
 
-  return { InputError, ReplayError, prepare, readTable, prepareTable, compare, exportComparison, verifyComparison };
+  return {
+    InputError, ReplayError, prepare, readTable, prepareTable, withScoreATieBreak,
+    compare, exportComparison, verifyComparison,
+  };
 })();
 
 if (typeof module === "object" && module.exports) module.exports = scoreCompare;
