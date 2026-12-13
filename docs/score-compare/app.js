@@ -4,6 +4,7 @@
   const copy = {
     en: {
       study: "SBA study",
+      studyReference: "SBA study · {slots} slots, ties by ID",
       title: "Compare two risk scores at one review budget",
       lead: "See how many recorded outcomes each ranking finds and which records both review lists include. Try 10,000 held-out SBA loans or open your own CSV in this browser.",
       cohort: "Data source",
@@ -101,6 +102,7 @@
     },
     "zh-CN": {
       study: "SBA 研究",
+      studyReference: "SBA 研究 · {slots} 个名额，同分按编号排序",
       title: "用相同的复核名额比较两组风险评分",
       lead: "比较两种排序各自能捕获多少已知事件，查看两份复核名单的重合情况。可试用 10,000 笔 SBA 独立测试贷款，也可在浏览器里打开自己的 CSV。",
       cohort: "数据来源",
@@ -392,6 +394,17 @@ sample-12,0,0.05,0.04
     studyLink.href = active.pairs
       ? (zh ? "../sba-unemployment/zh/" : "../sba-unemployment/")
       : (zh ? "../sba-brief/index.html" : "../sba-brief/en/index.html");
+    if (active.kind === "sba") {
+      // The brief shows only the three published budgets, with ties ordered by ID.
+      const capacity = (100 * slots) / result.rows;
+      const preset = [5, 10, 20].includes(capacity) ? capacity : 10;
+      studyLink.hash = `capacity=${preset}`;
+      if (preset !== capacity || chosenRanking.bTieBreak) {
+        studyLink.textContent = fill(text.studyReference, {
+          slots: number((result.rows * preset) / 100),
+        });
+      }
+    }
     const study = publicStudies.get(active.kind);
     publicLinks.hidden = !study;
     if (study) {

@@ -480,6 +480,7 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#b-ties")).to_have_value("score-a")
         expect(page.locator("#b-ties-label")).to_have_text("独立保序校准的同分排序")
         expect(page.locator("#b-captured")).to_have_text("26")
+        expect(page.locator("#study-link")).to_contain_text("同分按编号排序")
 
         page.goto(f"{base_url}/sba-brief/#capacity=5")
         page.locator("#open-score-tool").click()
@@ -488,6 +489,13 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#slots")).to_have_value("500")
         expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", 500]))
         expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", 500]))
+        page.locator("#study-link").click()
+        expect(page.locator('button[data-capacity="5"]')).to_have_attribute("aria-pressed", "true")
+        expect(page.locator('article[data-method="isotonic"] .captured')).to_have_text(
+            str(policies["isotonic", 500])
+        )
+        page.locator("#open-score-tool").click()
+        expect(page.locator("#slots")).to_have_value("500")
         page.locator("#slots").fill("2000")
         page.locator("#slots").press("Tab")
         page.locator("#public-example-link").click()
@@ -496,12 +504,22 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#slots")).to_have_value("2000")
         expect(page.locator("#a-captured")).to_have_text(str(policies["logistic", 2000]))
         expect(page.locator("#b-captured")).to_have_text(str(policies["isotonic", 2000]))
+        page.locator("#lang-en").click()
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        page.locator("#study-link").click()
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        expect(page.locator('button[data-capacity="20"]')).to_have_attribute("aria-pressed", "true")
+        expect(page.locator('article[data-method="logistic"] .captured')).to_have_text(
+            str(policies["logistic", 2000])
+        )
         page.goto(f"{app_url}?example=sba&slots=10001")
         expect(page.locator("#source-summary")).to_contain_text("10,000 records")
         expect(page.locator("#slots")).to_have_value("1000")
         expect(page).to_have_url(f"{app_url}?example=sba&slots=1000")
         page.locator("#budget-range").press("ArrowRight")
         expect(page).to_have_url(f"{app_url}?example=sba&slots=1001")
+        expect(page.locator("#study-link")).to_contain_text("1,000 slots")
+        expect(page.locator("#study-link")).to_have_attribute("href", re.compile(r"#capacity=10$"))
         page.locator("#upload").set_input_files(
             {
                 "name": "private-sample.csv",
@@ -512,6 +530,7 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#source-summary")).to_contain_text("private-sample.csv")
         expect(page.locator("#public-example-link")).to_be_hidden()
         expect(page.locator("#download-public")).to_be_hidden()
+        expect(page.locator("#study-link")).to_have_attribute("href", "../sba-brief/en/index.html")
         expect(page).to_have_url(f"{app_url}?example=sba&slots=1001")
 
         check_unemployment_scores(page, site, base_url)
