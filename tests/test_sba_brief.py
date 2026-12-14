@@ -51,6 +51,8 @@ def test_brief_counts_from_independent_prediction_ranking(source, tmp_path):
         assert all(value in preview["og:image:alt"] for value in ("1,000", "26", "24", "89"))
         assert "@@" not in page
         assert page.count('<article class="result-card ') == 3
+        assert "releases/download/v0.9.0/creditvintage_research-0.9.0-py3-none-any.whl" in page
+        assert "v0.8.1" not in page
     assert checked["source_refitted"] is True and checked["fixed_comparisons"] == 9
     with (source / "predictions.csv").open(encoding="utf-8", newline="") as handle:
         predictions = list(csv.DictReader(handle))
