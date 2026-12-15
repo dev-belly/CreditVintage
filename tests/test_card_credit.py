@@ -149,6 +149,10 @@ def test_complete_output_refits_with_equal_budgets_and_label_free_queues(report)
         ]
         assert actual == wanted
     assert (report / "evidence.zip").stat().st_size > 1000000
+    page = (report / "index.html").read_text(encoding="utf-8")
+    assert 'python -m pip install "creditvintage==0.9.0"' in page
+    assert "python -m creditvintage card-benchmark --out outputs/card-credit" in page
+    assert "python -m creditvintage verify-card outputs/card-credit" in page
     with pytest.raises(DataContractError, match="new card benchmark"):
         write_card_benchmark(report)
 
