@@ -27,9 +27,10 @@ The native subsequent-default target differs from the separate synthetic 180-day
 Scores rank descending; original source ID resolves ties. Inspect all 60 method/seed/budget
 rows in <a href="policy_metrics.csv">policy metrics</a>. The <a href="review_queue.csv">10% queues</a>
 omit outcome labels. This measures historical ranking, without an observed intervention or loss saving.</p>
-<h2>Run from the installed package</h2>
-<p><code>creditvintage card-benchmark --out outputs/card-credit</code><br>
-<code>creditvintage verify-card outputs/card-credit</code></p>
+<h2>Run from a clean environment</h2>
+<p><code>python -m pip install "creditvintage==0.9.0"</code><br>
+<code>python -m creditvintage card-benchmark --out outputs/card-credit</code><br>
+<code>python -m creditvintage verify-card outputs/card-credit</code></p>
 <p>The package includes the frozen attributed table. Run and verification need no network.
 Verification refits every model and checks source bytes, split membership, probabilities,
 review ranking, summaries, page and evidence ZIP.</p>
