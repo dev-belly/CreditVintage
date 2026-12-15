@@ -375,3 +375,8 @@ def test_converter_rejects_wrong_original_hash_before_output(tmp_path):
     with pytest.raises(ValueError, match="source digest"):
         prepare(source, output)
     assert not output.exists()
+
+
+def test_sba_report_has_current_install_command():
+    template = (Path(__file__).parents[1] / "src/creditvintage/sba_report.html").read_text()
+    assert 'python -m pip install "creditvintage==0.9.0"' in template
