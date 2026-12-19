@@ -126,6 +126,15 @@ test("identifies invalid CSV fields by physical row", () => {
   }
 });
 
+test("checks decimal bounds before rounding can hide invalid probabilities", () => {
+  for (const score of ["-1e-400", "1.00000000000000001", "100000000000000001e-17", ".10000000000000001E1"]) {
+    assert.throws(() => engine.prepare(header + `x,0,0.2,${score}\n`), { code: "probability", row: 2 });
+  }
+  for (const score of ["-0.000e9", "+001.00", ".1E1", "100e-2", "0.99999999999999999"]) {
+    assert.doesNotThrow(() => engine.prepare(header + `x,0,${score},0.2\n`));
+  }
+});
+
 test("compares selected columns and keeps their original headers and positions", () => {
   const table = engine.readTable(
     '"Observed 24 months",Estimate,Loan Number,Ignored,Estimate\n' +
@@ -202,4 +211,77 @@ test("replays older exports and reports when no cutoff audit or fingerprint was 
   });
   assert.throws(() => engine.verifyComparison(csv, { ...receipt, slots: 2 }), { code: "budget" });
   assert.throws(() => engine.verifyComparison(csv, null), { code: "schema" });
+});
+
+test("uses Score A only within equal Score B values and replays the chosen order", () => {
+  const csv = header + "a,0,.6,.9\nb,1,.8,.9\nc,0,.8,.9\nd,1,.95,.8\n";
+  const prepared = engine.prepare(csv);
+  const reranked = engine.withScoreATieBreak(prepared);
+  const byId = engine.exportComparison(prepared, 1);
+  const byScoreA = engine.exportComparison(reranked, 1);
+  assert.deepEqual(byScoreA.selectedIds.a, byId.selectedIds.a);
+  assert.deepEqual(byId.selectedIds.b, ["a"]);
+  assert.deepEqual(engine.exportComparison(reranked, 4).selectedIds.b, ["b", "c", "a", "d"]);
+  assert.equal(byScoreA.b.captured, 1);
+  assert.equal(byScoreA.b.brier, byId.b.brier);
+  assert.deepEqual(byScoreA.cutoffAudit, byId.cutoffAudit);
+  assert.equal(byScoreA.bTieBreak, "score_a");
+  assert.equal(byId.bTieBreak, undefined);
+  assert.equal(engine.verifyComparison(csv, byScoreA).cutoffAudit, true);
+  assert.throws(() => engine.verifyComparison(csv, { ...byScoreA, bTieBreak: "outcome" }), {
+    code: "mismatch", field: "bTieBreak",
+  });
+  const { bTieBreak, ...withoutRule } = byScoreA;
+  assert.throws(() => engine.verifyComparison(csv, withoutRule), {
+    code: "mismatch", field: "ranking",
+  });
+});
+
+test("switching lists reconciles every event and rank across budgets and tie orders", () => {
+  const csv = Array.from({ length: 43 }, (_, i) => (
+    `r${i},${Number(i % 3 === 0)},${(i * 7 % 19) / 19},${(i % 4) / 4}`
+  ));
+  const base = engine.prepare(header + csv.join("\n"));
+  for (const ranking of [base, engine.withScoreATieBreak(base)]) {
+    const a = ranking.a.ordered.map((row) => row.id);
+    const b = ranking.b.ordered.map((row) => row.id);
+    for (let slots = 1; slots <= ranking.size; slots++) {
+      const receipt = engine.exportComparison(ranking, slots);
+      const left = new Set(receipt.selectedIds.a);
+      const right = new Set(receipt.selectedIds.b);
+      const counts = { both: 0, onlyA: 0, onlyB: 0 };
+      for (const { id, outcome } of ranking.a.ordered) {
+        if (left.has(id) && right.has(id)) counts.both += outcome;
+        else if (left.has(id)) counts.onlyA += outcome;
+        else if (right.has(id)) counts.onlyB += outcome;
+      }
+      assert.deepEqual(engine.outcomeBreakdown(ranking, slots), {
+        ...counts, net: receipt.b.captured - receipt.a.captured,
+      });
+      for (const key of ["a", "b"]) {
+        const other = key === "a" ? right : left;
+        const expected = ranking[key].ordered.slice(0, slots)
+          .filter(({ id }) => !other.has(id))
+          .map(({ id, outcome }) => ({ id, outcome, rankA: a.indexOf(id) + 1, rankB: b.indexOf(id) + 1 }));
+        const pages = [];
+        for (let offset = 0; offset < expected.length; offset += 3) {
+          pages.push(...engine.differencePage(ranking, slots, key, offset, 3));
+        }
+        assert.deepEqual(pages, expected);
+        assert.deepEqual(engine.differencePage(ranking, slots, key, expected.length, 3), []);
+      }
+    }
+  }
+});
+
+test("equal event totals can hide a complete change of membership", () => {
+  const ranking = engine.prepare(header + '"<a>,1",1,.9,.1\nb,1,.1,.9');
+  assert.deepEqual(engine.outcomeBreakdown(ranking, 1), { both: 0, onlyA: 1, onlyB: 1, net: 0 });
+  assert.deepEqual(engine.differencePage(ranking, 1, "a", 0, 10), [
+    { id: "<a>,1", outcome: 1, rankA: 1, rankB: 2 },
+  ]);
+  assert.throws(() => engine.outcomeBreakdown(ranking, 3), RangeError);
+  assert.throws(() => engine.differencePage(ranking, 1, "c", 0, 10), RangeError);
+  assert.throws(() => engine.differencePage(ranking, 1, "a", -1, 10), RangeError);
+  assert.throws(() => engine.differencePage(ranking, 1, "b", 0, 0), RangeError);
 });

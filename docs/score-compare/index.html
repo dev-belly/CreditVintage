@@ -62,7 +62,7 @@
         <summary data-copy="columns">CSV columns and ranking rules</summary>
         <p><code>record_id,outcome,score_a,score_b</code></p>
         <p data-copy="columnHint">For other headers, choose the four columns after opening the file.</p>
-        <p data-copy="contract">Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. Tied scores are ordered by record ID.</p>
+        <p data-copy="contract">Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. The default tie rule uses record ID.</p>
       </details>
       <form id="column-mapping" class="column-mapping" aria-labelledby="mapping-title" aria-describedby="mapping-source" hidden>
         <h3 id="mapping-title" data-copy="mappingTitle">Choose CSV columns</h3>
@@ -90,6 +90,13 @@
       <input id="slots" type="number" min="1" step="1" inputmode="numeric">
       <label class="range-label" for="budget-range" data-copy="slots">Slots per model</label>
       <input id="budget-range" type="range" min="1" step="1">
+      <div class="tie-order">
+        <label for="b-ties" id="b-ties-label">Score B tie order</label>
+        <select id="b-ties">
+          <option value="record-id" data-copy="bTieById">Record ID</option>
+          <option value="score-a" id="b-ties-score-a">Higher Score A, then record ID</option>
+        </select>
+      </div>
     </section>
 
     <section class="result-grid" id="results" aria-label="Score results">
@@ -117,7 +124,7 @@
 
     <section class="cutoff-card" aria-labelledby="cutoff-title">
       <h2 id="cutoff-title" data-copy="cutoffTitle">Ties at the review cutoff</h2>
-      <p class="muted" data-copy="cutoffHelp">The range shows how many observed outcomes the same budget could capture if records tied at the cutoff were ordered differently. The reported review lists break ties by record ID.</p>
+      <p class="muted" data-copy="cutoffHelp">The range shows how many observed outcomes the same budget could capture if records tied at the cutoff were ordered differently. Score A breaks ties by record ID.</p>
       <div class="result-grid cutoff-grid">
         <article class="cutoff-model" aria-labelledby="cutoff-a-model">
           <h3 id="cutoff-a-model"></h3>
@@ -137,10 +144,34 @@
     <section class="overlap-card" aria-labelledby="overlap-title">
       <h2 id="overlap-title" data-copy="overlap">Review-list overlap</h2>
       <dl class="overlap">
-        <div><dt data-copy="both">In both lists</dt><dd id="both"></dd></div>
-        <div><dt id="only-a-label"></dt><dd id="only-a"></dd></div>
-        <div><dt id="only-b-label"></dt><dd id="only-b"></dd></div>
+        <div><dt data-copy="both">In both lists</dt><dd id="both"></dd><dd class="group-events" id="both-events"></dd></div>
+        <div><dt id="only-a-label"></dt><dd id="only-a"></dd><dd class="group-events" id="only-a-events"></dd></div>
+        <div><dt id="only-b-label"></dt><dd id="only-b"></dd><dd class="group-events" id="only-b-events"></dd></div>
       </dl>
+      <p id="switch-impact" aria-live="polite"></p>
+      <details id="changes">
+        <summary data-copy="inspect">Inspect records selected by just one model</summary>
+        <label for="change-list" data-copy="queue">Review list</label>
+        <select id="change-list">
+          <option value="a" id="change-a"></option>
+          <option value="b" id="change-b"></option>
+        </select>
+        <p class="muted" id="change-guide"></p>
+        <table aria-describedby="change-guide">
+          <thead><tr>
+            <th scope="col" data-copy="recordId">Record ID</th>
+            <th scope="col" data-copy="rankA">Rank A</th>
+            <th scope="col" data-copy="rankB">Rank B</th>
+            <th scope="col" data-copy="observed">Outcome</th>
+          </tr></thead>
+          <tbody id="changed-rows"></tbody>
+        </table>
+        <div class="change-pages">
+          <button type="button" id="change-prev" data-copy="previous">Previous</button>
+          <span id="change-range" role="status"></span>
+          <button type="button" id="change-next" data-copy="next">Next</button>
+        </div>
+      </details>
       <button id="download-results" type="button" data-copy="export">Export comparison JSON</button>
       <p class="muted" data-copy="exportHelp">Keep the JSON and the original scores CSV to reproduce this comparison.</p>
       <details>

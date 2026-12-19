@@ -4,6 +4,7 @@
   const copy = {
     en: {
       study: "SBA study",
+      studyReference: "SBA study · {slots} slots, ties by ID",
       title: "Compare two risk scores at one review budget",
       lead: "See how many recorded outcomes each ranking finds and which records both review lists include. Try 10,000 held-out SBA loans or open your own CSV in this browser.",
       cohort: "Data source",
@@ -21,7 +22,7 @@
       uploadHelp: "Your CSV stays in this browser.",
       columns: "CSV columns and ranking rules",
       columnHint: "For other headers, choose the four columns after opening the file.",
-      contract: "Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. Tied scores are ordered by record ID.",
+      contract: "Use a unique record ID, an observed outcome of 0 or 1, and two probabilities from 0 to 1. Higher scores rank earlier. The default tie rule uses record ID.",
       mappingTitle: "Choose CSV columns",
       mappingSource: "Choose four columns from {name}.",
       mapId: "Record ID",
@@ -34,22 +35,33 @@
       cancel: "Cancel",
       budget: "Review budget",
       slots: "Slots per model",
+      bTieRule: "Tie order for {model}",
+      bTieById: "Record ID",
+      bTieByScoreA: "Higher {model}, then record ID",
       results: "Score results",
       captureRate: "Outcome capture rate",
       precision: "Precision in the review list",
       brier: "Brier score",
       cutoffTitle: "Ties at the review cutoff",
-      cutoffHelp: "The range shows how many observed outcomes the same budget could capture if records tied at the cutoff were ordered differently. The reported review lists break ties by record ID.",
+      cutoffHelp: "The range shows how many observed outcomes the same budget could capture if records tied at the cutoff were ordered differently. Score A breaks ties by record ID.",
       cutoffFixed: "{value} of {events} outcomes under every tie order",
       cutoffRange: "{min}–{max} of {events} outcomes across tie orders",
       cutoffGroup: "At score {score}, {slots} of {records} equal-score records enter the list.",
       cutoffOutcomes: "Higher scores contain {above} observed outcomes. The cutoff group contains {tied}.",
       overlap: "Review-list overlap",
       both: "In both lists",
+      groupEvents: "Outcomes: {n}",
+      impact: "Switching from {a} to {b} replaces {count} records. Outcomes gained: {gain}. Outcomes lost: {loss}. Net change: {net}.",
+      identical: "Both models selected the same records at this budget. Their order may differ.",
+      inspect: "Inspect records selected by just one model",
+      queue: "Review list",
+      guide: "A = {a}. B = {b}. Rank 1 is first in line. An outcome of 1 means the event occurred.",
+      recordId: "Record ID", rankA: "Rank A", rankB: "Rank B", observed: "Outcome",
+      previous: "Previous", next: "Next", showing: "{start}–{end} of {total}",
       export: "Export comparison JSON",
       exportHelp: "Keep the JSON and the original scores CSV to reproduce this comparison.",
       verifyTitle: "Verify a saved comparison",
-      verifyHelp: "Choose the scores CSV and the exported JSON. Verification runs on your device.",
+      verifyHelp: "Choose the original scores CSV and the exported JSON. For a public example, input.source in the JSON gives the CSV download link. Verification runs on your device.",
       verifyCsv: "Original scores CSV",
       verifyJson: "Exported comparison JSON",
       verifyButton: "Recompute and verify",
@@ -82,7 +94,7 @@
       inputLine: "Line {line}. {message}",
       loading: "Reading the selected scores…",
       budgetError: "Enter a whole number from 1 to {rows}.",
-      unavailable: "The published scores could not be loaded. The synthetic example and local CSV import are available.",
+      unavailable: "The published scores could not be loaded. Select the same study to try again, use the synthetic example, or open a local CSV.",
       fileError: "This file could not be opened. Choose a CSV and try again.",
       errors: {
         csv: "Check the CSV quote marks.",
@@ -98,6 +110,7 @@
     },
     "zh-CN": {
       study: "SBA 研究",
+      studyReference: "SBA 研究 · {slots} 个名额，同分按编号排序",
       title: "用相同的复核名额比较两组风险评分",
       lead: "比较两种排序各自能捕获多少已知事件，查看两份复核名单的重合情况。可试用 10,000 笔 SBA 独立测试贷款，也可在浏览器里打开自己的 CSV。",
       cohort: "数据来源",
@@ -115,7 +128,7 @@
       uploadHelp: "你选中的 CSV 只在当前浏览器处理。",
       columns: "CSV 字段与排序规则",
       columnHint: "使用其他表头时，可以在打开文件后选择对应的四列。",
-      contract: "记录编号须唯一，已观察结果用 0 或 1，两列评分均为 0 到 1 的概率。评分从高到低排序，同分按记录编号排序。",
+      contract: "记录编号须唯一，已观察结果用 0 或 1，两列评分均为 0 到 1 的概率。评分从高到低排序，同分默认按记录编号排序。",
       mappingTitle: "选择 CSV 字段",
       mappingSource: "从 {name} 中选择四列。",
       mapId: "记录编号",
@@ -128,22 +141,33 @@
       cancel: "取消",
       budget: "复核名额",
       slots: "每种模型的名额",
+      bTieRule: "{model}的同分排序",
+      bTieById: "按记录编号",
+      bTieByScoreA: "先按{model}降序，再按记录编号",
       results: "评分对比结果",
       captureRate: "事件捕获率",
       precision: "复核名单精确率",
       brier: "Brier 分数",
       cutoffTitle: "复核分界同分审计",
-      cutoffHelp: "调整分界处同分记录的顺序时，复核名额保持固定。这个范围显示可能捕获多少已观察事件。当前复核名单按记录编号打破同分。",
+      cutoffHelp: "调整分界处同分记录的顺序时，复核名额保持固定。这个范围显示可能捕获多少已观察事件。评分 A 的同分记录按编号排序。",
       cutoffFixed: "任一同分顺序均捕获 {value} / {events} 个事件",
       cutoffRange: "改变同分顺序可捕获 {min}–{max} / {events} 个事件",
       cutoffGroup: "分界分数为 {score}。{records} 条同分记录中，有 {slots} 条进入名单。",
       cutoffOutcomes: "分界以上有 {above} 个已观察事件，同分组有 {tied} 个。",
       overlap: "复核名单重合情况",
       both: "两份名单均选中",
+      groupEvents: "命中 {n} 条",
+      impact: "从{a}改用{b}，将替换 {count} 条记录。新命中 {gain} 条，原有命中中有 {loss} 条落选，命中数净变化为 {net} 条。",
+      identical: "当前名额下，两份名单选中的记录完全相同，排列顺序可能不同。",
+      inspect: "查看只被一种模型选中的记录",
+      queue: "复核名单",
+      guide: "A 为{a}，B 为{b}。排名 1 表示最先复核，结果 1 表示实际发生了目标事件。",
+      recordId: "记录编号", rankA: "A 排名", rankB: "B 排名", observed: "结果",
+      previous: "上一页", next: "下一页", showing: "{start}–{end} / {total}",
       export: "导出比较结果 JSON",
       exportHelp: "保留 JSON 和原始评分 CSV，即可复验这次比较。",
       verifyTitle: "复验已保存的比较",
-      verifyHelp: "选中评分 CSV 和导出的 JSON。文件在当前设备上复验。",
+      verifyHelp: "请选择原始评分 CSV 和导出的 JSON。公开样例的 CSV 下载链接见 JSON 中的 input.source 字段。复验在当前设备上完成。",
       verifyCsv: "原始评分 CSV",
       verifyJson: "导出的比较 JSON",
       verifyButton: "重新计算并复验",
@@ -176,7 +200,7 @@
       inputLine: "第 {line} 行。{message}",
       loading: "正在读取评分数据…",
       budgetError: "请输入 1 到 {rows} 之间的整数。",
-      unavailable: "暂时读不到公开评分。可以继续使用合成样例或打开本地 CSV。",
+      unavailable: "暂时读不到公开评分。请选择同一研究重试，也可以使用合成样例或打开本地 CSV。",
       fileError: "暂时无法打开这个文件。请选择 CSV 后重试。",
       errors: {
         csv: "请检查 CSV 的引号格式。",
@@ -210,6 +234,7 @@ sample-12,0,0.05,0.04
   const $ = (id) => document.getElementById(id);
   const numberInput = $("slots");
   const range = $("budget-range");
+  const bTieSelect = $("b-ties");
   const upload = $("upload");
   const studyLink = $("study-link");
   const publicLink = $("public-example-link");
@@ -241,10 +266,12 @@ sample-12,0,0.05,0.04
     logistic: ["logistic_base", "logistic_bls"],
     isotonic: ["isotonic_base", "isotonic_bls"],
   };
+  const alternateRankings = new WeakMap();
   let locale = "en";
   let active;
   let slots;
   let pendingLoad = 0;
+  let retryStudy;
   let mapping;
   let notice;
   let verification;
@@ -307,11 +334,53 @@ sample-12,0,0.05,0.04
     }
   }
 
+  function currentRanking() {
+    const { prepared } = active;
+    if (bTieSelect.value !== "score-a") return prepared;
+    if (!alternateRankings.has(prepared)) {
+      alternateRankings.set(prepared, scoreCompare.withScoreATieBreak(prepared));
+    }
+    return alternateRankings.get(prepared);
+  }
+
+  const changes = $("changes");
+  const changeList = $("change-list");
+  const pageSize = 10;
+  let offset = 0;
+
+  function paintChanges() {
+    const body = $("changed-rows");
+    body.replaceChildren();
+    if (!changes.open || changes.hidden) return;
+    const ranking = currentRanking();
+    const total = slots - ranking.overlap[slots];
+    const rows = scoreCompare.differencePage(ranking, slots, changeList.value, offset, pageSize);
+    for (const row of rows) {
+      const tr = body.insertRow();
+      for (const value of [row.id, number(row.rankA), number(row.rankB), String(row.outcome)]) {
+        tr.insertCell().textContent = value;
+      }
+    }
+    $("change-range").textContent = fill(copy[locale].showing, {
+      start: number(offset + 1), end: number(offset + rows.length), total: number(total),
+    });
+    $("change-prev").disabled = offset === 0;
+    $("change-next").disabled = offset + rows.length >= total;
+  }
+
+  changes.addEventListener("toggle", paintChanges);
+  changeList.addEventListener("change", () => { offset = 0; paintChanges(); });
+  $("change-prev").addEventListener("click", () => { offset -= pageSize; paintChanges(); });
+  $("change-next").addEventListener("click", () => { offset += pageSize; paintChanges(); });
+
   function render() {
     const text = copy[locale];
-    const result = scoreCompare.compare(active.prepared, slots);
+    const chosenRanking = currentRanking();
+    const result = scoreCompare.compare(chosenRanking, slots);
     const modelNames = active.prepared.format === "sba" ? text.sbaModels : text.genericModels;
     const names = active.pairs ? text.unemploymentModels : modelNames;
+    $("b-ties-label").textContent = fill(text.bTieRule, { model: names.b });
+    $("b-ties-score-a").textContent = fill(text.bTieByScoreA, { model: names.a });
     const sourceNames = {
       synthetic: text.synthetic,
       sba: text.studyName,
@@ -329,6 +398,7 @@ sample-12,0,0.05,0.04
       control.value = String(slots);
     }
     range.disabled = result.rows === 1;
+    const labels = {};
     for (const key of ["a", "b"]) {
       const metrics = result[key];
       const header = active.prepared.sourceColumns?.[`score_${key}`]?.header;
@@ -359,11 +429,26 @@ sample-12,0,0.05,0.04
         above: number(cutoff.higherScoreOutcomes),
         tied: number(cutoff.equalScoreOutcomes),
       });
-      $(`only-${key}-label`).textContent = fill(text.onlyModel, { name: label });
+      labels[key] = label;
+      const onlyLabel = fill(text.onlyModel, { name: label });
+      $(`only-${key}-label`).textContent = onlyLabel;
+      $(`change-${key}`).textContent = onlyLabel;
     }
     $("both").textContent = number(result.inBoth);
     $("only-a").textContent = number(result.onlyA);
     $("only-b").textContent = number(result.onlyB);
+    const events = scoreCompare.outcomeBreakdown(chosenRanking, slots);
+    $("both-events").textContent = fill(text.groupEvents, { n: number(events.both) });
+    $("only-a-events").textContent = fill(text.groupEvents, { n: number(events.onlyA) });
+    $("only-b-events").textContent = fill(text.groupEvents, { n: number(events.onlyB) });
+    $("switch-impact").textContent = result.onlyA === 0 ? text.identical : fill(text.impact, {
+      ...labels, count: number(result.onlyA), gain: number(events.onlyB), loss: number(events.onlyA),
+      net: (events.net > 0 ? "+" : "") + number(events.net),
+    });
+    $("change-guide").textContent = fill(text.guide, labels);
+    changes.hidden = result.onlyA === 0;
+    offset = 0;
+    paintChanges();
     $("unemployment-pair-field").hidden = !active.pairs;
     if (active.pairs) pairSelect.value = active.pair;
     const zh = locale === "zh-CN";
@@ -371,12 +456,24 @@ sample-12,0,0.05,0.04
     studyLink.href = active.pairs
       ? (zh ? "../sba-unemployment/zh/" : "../sba-unemployment/")
       : (zh ? "../sba-brief/index.html" : "../sba-brief/en/index.html");
+    if (active.kind === "sba") {
+      // The brief shows only the three published budgets, with ties ordered by ID.
+      const capacity = (100 * slots) / result.rows;
+      const preset = [5, 10, 20].includes(capacity) ? capacity : 10;
+      studyLink.hash = `capacity=${preset}`;
+      if (preset !== capacity || chosenRanking.bTieBreak) {
+        studyLink.textContent = fill(text.studyReference, {
+          slots: number((result.rows * preset) / 100),
+        });
+      }
+    }
     const study = publicStudies.get(active.kind);
     publicLinks.hidden = !study;
     if (study) {
       const url = new URL(location.href);
       const params = new URLSearchParams({ example: active.kind, slots: String(slots) });
       if (active.pairs && active.pair === "isotonic") params.set("pair", active.pair);
+      if (chosenRanking.bTieBreak) params.set("b-ties", bTieSelect.value);
       url.search = params.toString();
       url.hash = zh ? "zh" : "";
       publicLink.href = url.href;
@@ -384,6 +481,19 @@ sample-12,0,0.05,0.04
       publicDownload.download = study.filename;
     }
     paintNotice();
+  }
+
+  // Keep refresh and address-bar sharing in sync with the public comparison.
+  // Private filenames, column selections and local budgets never enter the URL.
+  function syncPublicAddress() {
+    if (publicLinks.hidden || location.href === publicLink.href) return;
+    if (location.protocol !== "https:" && location.protocol !== "http:") return;
+    try {
+      history.replaceState(history.state, "", publicLink.href);
+    } catch (error) {
+      // Some embedded pages restrict history. The explicit share link still works.
+      if (error.name !== "SecurityError") throw error;
+    }
   }
 
   function displayLanguage() {
@@ -442,11 +552,16 @@ sample-12,0,0.05,0.04
 
   function setSource(prepared, source, initialSlots) {
     closeMapping();
+    // A new upload should never reveal its IDs just because a previous list was open.
+    changes.open = false;
+    changeList.value = "a";
     active = { prepared, ...source };
+    retryStudy = undefined;
     editMapping.hidden = !active.table;
     slots = validSlots(initialSlots, prepared.size) ? initialSlots : Math.ceil(prepared.size / 10);
     notice = undefined;
     render();
+    syncPublicAddress();
   }
 
   async function csvFingerprint(bytes) {
@@ -480,6 +595,8 @@ sample-12,0,0.05,0.04
     const { kind, filename, pair } = source;
     const currentLoad = ++pendingLoad;
     closeMapping();
+    const isPublicStudy = publicStudies.has(kind);
+    retryStudy = isPublicStudy ? { kind, initialSlots, pair, load: currentLoad } : undefined;
     notice = { key: "loading" };
     paintNotice();
     let table;
@@ -505,7 +622,7 @@ sample-12,0,0.05,0.04
       }
       notice = error instanceof scoreCompare.InputError
         ? { input: error, error: true }
-        : { key: publicStudies.has(kind) ? "unavailable" : "fileError", error: true };
+        : { key: isPublicStudy ? "unavailable" : "fileError", error: true };
       paintNotice();
     }
   }
@@ -541,8 +658,17 @@ sample-12,0,0.05,0.04
     }, { kind, filename: study.filename, pair }, initialSlots);
   }
 
-  $("load-sba").addEventListener("click", () => loadStudy("sba"));
-  $("load-unemployment").addEventListener("click", () => loadStudy("sba-unemployment"));
+  function loadStudyFromButton(kind) {
+    const request = retryStudy;
+    if (request?.kind === kind && request.load === pendingLoad) {
+      loadStudy(kind, request.initialSlots, request.pair);
+      return;
+    }
+    loadStudy(kind);
+  }
+
+  $("load-sba").addEventListener("click", () => loadStudyFromButton("sba"));
+  $("load-unemployment").addEventListener("click", () => loadStudyFromButton("sba-unemployment"));
   pairSelect.addEventListener("change", () => {
     if (!active.pairs) return;
     pendingLoad += 1;
@@ -550,6 +676,7 @@ sample-12,0,0.05,0.04
     active.prepared = active.pairs[active.pair];
     notice = undefined;
     render();
+    syncPublicAddress();
   });
   $("load-example").addEventListener("click", resetExample);
   upload.addEventListener("change", () => {
@@ -585,8 +712,17 @@ sample-12,0,0.05,0.04
     const { table, filename, csvSha256 } = active;
     openMapping({ table, filename, csvSha256 }, active.prepared.columns);
   });
-  numberInput.addEventListener("change", () => setBudget(numberInput.valueAsNumber));
+  numberInput.addEventListener("change", () => {
+    setBudget(numberInput.valueAsNumber);
+    syncPublicAddress();
+  });
   range.addEventListener("input", () => setBudget(range.valueAsNumber));
+  // Commit the URL once at the end of a drag.
+  range.addEventListener("change", syncPublicAddress);
+  bTieSelect.addEventListener("change", () => {
+    render();
+    syncPublicAddress();
+  });
   $("download-example").addEventListener("click", () => {
     saveFile("creditvintage-example.csv", example, "text/csv;charset=utf-8");
   });
@@ -594,10 +730,14 @@ sample-12,0,0.05,0.04
     const input = { kind: active.kind, filename: active.filename };
     const study = publicStudies.get(active.kind);
     if (study) input.source = study.csv.href;
-    const evidence = scoreCompare.exportComparison(active.prepared, slots, input);
+    const evidence = scoreCompare.exportComparison(currentRanking(), slots, input);
     const csvSha256 = input.kind === "synthetic" ? await syntheticFingerprint : active.csvSha256;
     if (csvSha256) input.csvSha256 = csvSha256;
-    saveFile("creditvintage-comparison.json", JSON.stringify(evidence, null, 2) + "\n", "application/json");
+    const pair = input.kind === "sba-unemployment" ? active.pair : null;
+    const tieBreak = bTieSelect.value === "score-a" ? "score-a-ties" : null;
+    const publicName = [input.kind, pair, evidence.slots, tieBreak].filter(Boolean).join("-");
+    const filename = study ? `creditvintage-${publicName}-comparison.json` : "creditvintage-comparison.json";
+    saveFile(filename, JSON.stringify(evidence, null, 2) + "\n", "application/json");
   });
   verifyForm.addEventListener("change", () => {
     verification = undefined;
@@ -633,10 +773,11 @@ sample-12,0,0.05,0.04
 
   active = { prepared: synthetic, kind: "synthetic", filename: "creditvintage-example.csv" };
   slots = 3;
-  displayLanguage();
-  $("workspace").hidden = false;
   const scenario = new URLSearchParams(location.search);
   const kind = scenario.get("example");
+  if (publicStudies.has(kind) && scenario.get("b-ties") === "score-a") bTieSelect.value = "score-a";
+  displayLanguage();
+  $("workspace").hidden = false;
   if (publicStudies.has(kind)) {
     const requested = scenario.get("slots") ?? "";
     const pair = scenario.get("pair") === "isotonic" ? "isotonic" : "logistic";
