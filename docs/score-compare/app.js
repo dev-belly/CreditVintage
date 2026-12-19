@@ -50,6 +50,14 @@
       cutoffOutcomes: "Higher scores contain {above} observed outcomes. The cutoff group contains {tied}.",
       overlap: "Review-list overlap",
       both: "In both lists",
+      groupEvents: "Outcomes: {n}",
+      impact: "Switching from {a} to {b} replaces {count} records. Outcomes gained: {gain}. Outcomes lost: {loss}. Net change: {net}.",
+      identical: "Both models selected the same records at this budget. Their order may differ.",
+      inspect: "Inspect records selected by just one model",
+      queue: "Review list",
+      guide: "A = {a}. B = {b}. Rank 1 is first in line. An outcome of 1 means the event occurred.",
+      recordId: "Record ID", rankA: "Rank A", rankB: "Rank B", observed: "Outcome",
+      previous: "Previous", next: "Next", showing: "{start}–{end} of {total}",
       export: "Export comparison JSON",
       exportHelp: "Keep the JSON and the original scores CSV to reproduce this comparison.",
       verifyTitle: "Verify a saved comparison",
@@ -148,6 +156,14 @@
       cutoffOutcomes: "分界以上有 {above} 个已观察事件，同分组有 {tied} 个。",
       overlap: "复核名单重合情况",
       both: "两份名单均选中",
+      groupEvents: "命中 {n} 条",
+      impact: "从{a}改用{b}，将替换 {count} 条记录。新命中 {gain} 条，原有命中中有 {loss} 条落选，命中数净变化为 {net} 条。",
+      identical: "当前名额下，两份名单选中的记录完全相同，排列顺序可能不同。",
+      inspect: "查看只被一种模型选中的记录",
+      queue: "复核名单",
+      guide: "A 为{a}，B 为{b}。排名 1 表示最先复核，结果 1 表示实际发生了目标事件。",
+      recordId: "记录编号", rankA: "A 排名", rankB: "B 排名", observed: "结果",
+      previous: "上一页", next: "下一页", showing: "{start}–{end} / {total}",
       export: "导出比较结果 JSON",
       exportHelp: "保留 JSON 和原始评分 CSV，即可复验这次比较。",
       verifyTitle: "复验已保存的比较",
@@ -327,6 +343,36 @@ sample-12,0,0.05,0.04
     return alternateRankings.get(prepared);
   }
 
+  const changes = $("changes");
+  const changeList = $("change-list");
+  const pageSize = 10;
+  let offset = 0;
+
+  function paintChanges() {
+    const body = $("changed-rows");
+    body.replaceChildren();
+    if (!changes.open || changes.hidden) return;
+    const ranking = currentRanking();
+    const total = slots - ranking.overlap[slots];
+    const rows = scoreCompare.differencePage(ranking, slots, changeList.value, offset, pageSize);
+    for (const row of rows) {
+      const tr = body.insertRow();
+      for (const value of [row.id, number(row.rankA), number(row.rankB), String(row.outcome)]) {
+        tr.insertCell().textContent = value;
+      }
+    }
+    $("change-range").textContent = fill(copy[locale].showing, {
+      start: number(offset + 1), end: number(offset + rows.length), total: number(total),
+    });
+    $("change-prev").disabled = offset === 0;
+    $("change-next").disabled = offset + rows.length >= total;
+  }
+
+  changes.addEventListener("toggle", paintChanges);
+  changeList.addEventListener("change", () => { offset = 0; paintChanges(); });
+  $("change-prev").addEventListener("click", () => { offset -= pageSize; paintChanges(); });
+  $("change-next").addEventListener("click", () => { offset += pageSize; paintChanges(); });
+
   function render() {
     const text = copy[locale];
     const chosenRanking = currentRanking();
@@ -352,6 +398,7 @@ sample-12,0,0.05,0.04
       control.value = String(slots);
     }
     range.disabled = result.rows === 1;
+    const labels = {};
     for (const key of ["a", "b"]) {
       const metrics = result[key];
       const header = active.prepared.sourceColumns?.[`score_${key}`]?.header;
@@ -382,11 +429,26 @@ sample-12,0,0.05,0.04
         above: number(cutoff.higherScoreOutcomes),
         tied: number(cutoff.equalScoreOutcomes),
       });
-      $(`only-${key}-label`).textContent = fill(text.onlyModel, { name: label });
+      labels[key] = label;
+      const onlyLabel = fill(text.onlyModel, { name: label });
+      $(`only-${key}-label`).textContent = onlyLabel;
+      $(`change-${key}`).textContent = onlyLabel;
     }
     $("both").textContent = number(result.inBoth);
     $("only-a").textContent = number(result.onlyA);
     $("only-b").textContent = number(result.onlyB);
+    const events = scoreCompare.outcomeBreakdown(chosenRanking, slots);
+    $("both-events").textContent = fill(text.groupEvents, { n: number(events.both) });
+    $("only-a-events").textContent = fill(text.groupEvents, { n: number(events.onlyA) });
+    $("only-b-events").textContent = fill(text.groupEvents, { n: number(events.onlyB) });
+    $("switch-impact").textContent = result.onlyA === 0 ? text.identical : fill(text.impact, {
+      ...labels, count: number(result.onlyA), gain: number(events.onlyB), loss: number(events.onlyA),
+      net: (events.net > 0 ? "+" : "") + number(events.net),
+    });
+    $("change-guide").textContent = fill(text.guide, labels);
+    changes.hidden = result.onlyA === 0;
+    offset = 0;
+    paintChanges();
     $("unemployment-pair-field").hidden = !active.pairs;
     if (active.pairs) pairSelect.value = active.pair;
     const zh = locale === "zh-CN";
@@ -490,6 +552,9 @@ sample-12,0,0.05,0.04
 
   function setSource(prepared, source, initialSlots) {
     closeMapping();
+    // A new upload should never reveal its IDs just because a previous list was open.
+    changes.open = false;
+    changeList.value = "a";
     active = { prepared, ...source };
     retryStudy = undefined;
     editMapping.hidden = !active.table;

@@ -236,3 +236,52 @@ test("uses Score A only within equal Score B values and replays the chosen order
     code: "mismatch", field: "ranking",
   });
 });
+
+test("switching lists reconciles every event and rank across budgets and tie orders", () => {
+  const csv = Array.from({ length: 43 }, (_, i) => (
+    `r${i},${Number(i % 3 === 0)},${(i * 7 % 19) / 19},${(i % 4) / 4}`
+  ));
+  const base = engine.prepare(header + csv.join("\n"));
+  for (const ranking of [base, engine.withScoreATieBreak(base)]) {
+    const a = ranking.a.ordered.map((row) => row.id);
+    const b = ranking.b.ordered.map((row) => row.id);
+    for (let slots = 1; slots <= ranking.size; slots++) {
+      const receipt = engine.exportComparison(ranking, slots);
+      const left = new Set(receipt.selectedIds.a);
+      const right = new Set(receipt.selectedIds.b);
+      const counts = { both: 0, onlyA: 0, onlyB: 0 };
+      for (const { id, outcome } of ranking.a.ordered) {
+        if (left.has(id) && right.has(id)) counts.both += outcome;
+        else if (left.has(id)) counts.onlyA += outcome;
+        else if (right.has(id)) counts.onlyB += outcome;
+      }
+      assert.deepEqual(engine.outcomeBreakdown(ranking, slots), {
+        ...counts, net: receipt.b.captured - receipt.a.captured,
+      });
+      for (const key of ["a", "b"]) {
+        const other = key === "a" ? right : left;
+        const expected = ranking[key].ordered.slice(0, slots)
+          .filter(({ id }) => !other.has(id))
+          .map(({ id, outcome }) => ({ id, outcome, rankA: a.indexOf(id) + 1, rankB: b.indexOf(id) + 1 }));
+        const pages = [];
+        for (let offset = 0; offset < expected.length; offset += 3) {
+          pages.push(...engine.differencePage(ranking, slots, key, offset, 3));
+        }
+        assert.deepEqual(pages, expected);
+        assert.deepEqual(engine.differencePage(ranking, slots, key, expected.length, 3), []);
+      }
+    }
+  }
+});
+
+test("equal event totals can hide a complete change of membership", () => {
+  const ranking = engine.prepare(header + '"<a>,1",1,.9,.1\nb,1,.1,.9');
+  assert.deepEqual(engine.outcomeBreakdown(ranking, 1), { both: 0, onlyA: 1, onlyB: 1, net: 0 });
+  assert.deepEqual(engine.differencePage(ranking, 1, "a", 0, 10), [
+    { id: "<a>,1", outcome: 1, rankA: 1, rankB: 2 },
+  ]);
+  assert.throws(() => engine.outcomeBreakdown(ranking, 3), RangeError);
+  assert.throws(() => engine.differencePage(ranking, 1, "c", 0, 10), RangeError);
+  assert.throws(() => engine.differencePage(ranking, 1, "a", -1, 10), RangeError);
+  assert.throws(() => engine.differencePage(ranking, 1, "b", 0, 0), RangeError);
+});

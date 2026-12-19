@@ -170,30 +170,39 @@ const scoreCompare = (() => {
 
   function overlapPrefixes(a, b) {
     const overlap = new Uint32Array(a.ordered.length + 1);
+    const sharedEvents = new Uint32Array(overlap.length);
+    const otherRank = { a: new Uint32Array(overlap.length), b: new Uint32Array(overlap.length) };
     const bPositions = new Map(b.ordered.map((row, index) => [row.id, index + 1]));
     a.ordered.forEach((row, index) => {
       // A record enters both lists at the later of its two positions.
-      overlap[Math.max(index + 1, bPositions.get(row.id))] += 1;
+      const aRank = index + 1;
+      const bRank = bPositions.get(row.id);
+      otherRank.a[aRank] = bRank;
+      otherRank.b[bRank] = aRank;
+      const entry = Math.max(aRank, bRank);
+      overlap[entry] += 1;
+      sharedEvents[entry] += row.outcome;
     });
     for (let slots = 1; slots < overlap.length; slots += 1) {
       overlap[slots] += overlap[slots - 1];
+      sharedEvents[slots] += sharedEvents[slots - 1];
     }
-    return overlap;
+    return { overlap, sharedEvents, otherRank };
   }
 
   function prepareTable(table, selection) {
     const { format, rows, columns, sourceColumns } = parse(table, selection);
     const a = rank(rows, "a");
     const b = rank(rows, "b");
-    const overlap = overlapPrefixes(a, b);
-    return { format, columns, sourceColumns, size: rows.length, events: a.cumulative[rows.length], a, b, overlap };
+    const prefixes = overlapPrefixes(a, b);
+    return { format, columns, sourceColumns, size: rows.length, events: a.cumulative[rows.length], a, b, ...prefixes };
   }
 
   function withScoreATieBreak(prepared) {
     const { a } = prepared;
     // Changing the queue order leaves the probabilities and the cohort Brier score intact.
     const b = { ...rank(a.ordered, "b", "a"), brier: prepared.b.brier };
-    return { ...prepared, b, overlap: overlapPrefixes(a, b), bTieBreak: "score_a" };
+    return { ...prepared, b, ...overlapPrefixes(a, b), bTieBreak: "score_a" };
   }
 
   function prepare(source) {
@@ -238,10 +247,14 @@ const scoreCompare = (() => {
     };
   }
 
-  function compare(prepared, slots) {
+  function validateBudget(prepared, slots) {
     if (!Number.isInteger(slots) || slots < 1 || slots > prepared.size) {
       throw new RangeError("Review slots must be an integer within the cohort size.");
     }
+  }
+
+  function compare(prepared, slots) {
+    validateBudget(prepared, slots);
     function metrics(model) {
       const captured = model.cumulative[slots];
       return {
@@ -266,6 +279,34 @@ const scoreCompare = (() => {
         b: auditCutoff(prepared.b, "b", slots),
       },
     };
+  }
+
+  // Keep the saved v1 comparison schema unchanged. These counts are derived
+  // from the same ranked rows, including the chosen tie order.
+  function outcomeBreakdown(prepared, slots) {
+    validateBudget(prepared, slots);
+    const both = prepared.sharedEvents[slots];
+    const onlyA = prepared.a.cumulative[slots] - both;
+    const onlyB = prepared.b.cumulative[slots] - both;
+    return { both, onlyA, onlyB, net: onlyB - onlyA };
+  }
+
+  function differencePage(prepared, slots, key, offset, limit) {
+    validateBudget(prepared, slots);
+    if (key !== "a" && key !== "b") throw new RangeError("Unknown review list.");
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1) {
+      throw new RangeError("Invalid page bounds.");
+    }
+    const rows = [];
+    if (offset >= slots - prepared.overlap[slots]) return rows;
+    let skipped = 0;
+    for (let rank = 1; rank <= slots && rows.length < limit; rank += 1) {
+      const other = prepared.otherRank[key][rank];
+      if (other <= slots || skipped++ < offset) continue;
+      const { id, outcome } = prepared[key].ordered[rank - 1];
+      rows.push({ id, outcome, rankA: key === "a" ? rank : other, rankB: key === "b" ? rank : other });
+    }
+    return rows;
   }
 
   function exportComparison(prepared, slots, input) {
@@ -352,7 +393,7 @@ const scoreCompare = (() => {
 
   return {
     InputError, ReplayError, prepare, readTable, prepareTable, withScoreATieBreak,
-    compare, exportComparison, verifyComparison,
+    compare, outcomeBreakdown, differencePage, exportComparison, verifyComparison,
   };
 })();
 

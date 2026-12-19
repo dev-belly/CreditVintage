@@ -100,3 +100,15 @@ dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
   .budget-panel > div { grid-column: 1 / -1; }
   .budget-panel input[type="number"] { width: 6rem; }
 }
+
+.overlap .group-events { font-size: .86rem; color: var(--accent); font-weight: 600; }
+#switch-impact { border-left: 3px solid var(--accent); padding: .75rem; background: #ecf5ed; }
+#switch-impact, #changes { overflow-wrap: anywhere; margin-bottom: 1rem; }
+#changes summary { font-weight: 650; padding: .5rem 0; }
+#changes select { display: block; width: 100%; min-height: 42px; margin-top: .3rem; padding: .35rem; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: .4rem; }
+#changes table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+#changes th, #changes td { text-align: right; border-bottom: 1px solid var(--line); padding: .5rem .15rem; }
+#changes tr > :first-child { width: 38%; text-align: left; white-space: pre-wrap; }
+#changes th { color: var(--muted); }
+.change-pages { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+.change-pages button:disabled { color: var(--muted); opacity: .65; cursor: default; }

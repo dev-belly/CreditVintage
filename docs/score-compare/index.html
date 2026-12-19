@@ -144,10 +144,34 @@
     <section class="overlap-card" aria-labelledby="overlap-title">
       <h2 id="overlap-title" data-copy="overlap">Review-list overlap</h2>
       <dl class="overlap">
-        <div><dt data-copy="both">In both lists</dt><dd id="both"></dd></div>
-        <div><dt id="only-a-label"></dt><dd id="only-a"></dd></div>
-        <div><dt id="only-b-label"></dt><dd id="only-b"></dd></div>
+        <div><dt data-copy="both">In both lists</dt><dd id="both"></dd><dd class="group-events" id="both-events"></dd></div>
+        <div><dt id="only-a-label"></dt><dd id="only-a"></dd><dd class="group-events" id="only-a-events"></dd></div>
+        <div><dt id="only-b-label"></dt><dd id="only-b"></dd><dd class="group-events" id="only-b-events"></dd></div>
       </dl>
+      <p id="switch-impact" aria-live="polite"></p>
+      <details id="changes">
+        <summary data-copy="inspect">Inspect records selected by just one model</summary>
+        <label for="change-list" data-copy="queue">Review list</label>
+        <select id="change-list">
+          <option value="a" id="change-a"></option>
+          <option value="b" id="change-b"></option>
+        </select>
+        <p class="muted" id="change-guide"></p>
+        <table aria-describedby="change-guide">
+          <thead><tr>
+            <th scope="col" data-copy="recordId">Record ID</th>
+            <th scope="col" data-copy="rankA">Rank A</th>
+            <th scope="col" data-copy="rankB">Rank B</th>
+            <th scope="col" data-copy="observed">Outcome</th>
+          </tr></thead>
+          <tbody id="changed-rows"></tbody>
+        </table>
+        <div class="change-pages">
+          <button type="button" id="change-prev" data-copy="previous">Previous</button>
+          <span id="change-range" role="status"></span>
+          <button type="button" id="change-next" data-copy="next">Next</button>
+        </div>
+      </details>
       <button id="download-results" type="button" data-copy="export">Export comparison JSON</button>
       <p class="muted" data-copy="exportHelp">Keep the JSON and the original scores CSV to reproduce this comparison.</p>
       <details>

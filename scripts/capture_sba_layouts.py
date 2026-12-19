@@ -438,9 +438,22 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         }:
             raise ValueError("The comparison export differs from the observed SBA cutoff group")
 
+        page.locator("#changes summary").click()
+        for key in ("a", "b"):
+            page.locator("#change-list").select_option(key)
+            expected = [item for item in downloaded["selectedIds"][key] if item not in both]
+            ids = page.locator("#changed-rows td:first-child")
+            expect(ids).to_have_text(expected[:10])
+            page.locator("#change-next").click()
+            expect(ids).to_have_text(expected[10:20])
+        expect(page.locator("#switch-impact")).to_contain_text("Net change: -2")
+
         page.locator("#b-ties").select_option("score-a")
         expect(page.locator("#b-ties-score-a")).to_have_text("Higher Raw Logistic, then record ID")
         expect(page.locator("#b-captured")).to_have_text("26")
+        expect(page.locator("#changes")).to_be_hidden()
+        expect(page.locator("#changed-rows tr")).to_have_count(0)
+        expect(page.locator("#both-events")).to_have_text("Outcomes: 26")
         expect(page.locator("#both")).to_have_text("1,000")
         expect(page.locator("#b-brier")).to_have_text("0.008819")
         expect(page.locator("#cutoff-b-range")).to_contain_text("24–38 of 89")
@@ -467,6 +480,8 @@ def check_score_compare(browser: Browser, site: Path, destination: Path, base_ur
         expect(page.locator("#public-example-link")).to_have_attribute(
             "href", f"{app_url}?example=sba&slots=1000#zh"
         )
+        expect(page.locator("#change-range")).to_have_text("1–10 / 80")
+        expect(page.locator("#switch-impact")).to_contain_text("净变化为 -2 条")
         if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
             raise ValueError("The Chinese score comparator overflows a 320 px viewport")
         page.screenshot(path=str(destination / "score-compare-zh-mobile.png"), full_page=True)
