@@ -88,6 +88,19 @@ const scoreCompare = (() => {
     if (!Number.isFinite(value) || value < 0 || value > 1) {
       throw new InputError("probability", line);
     }
+    // Decimal inputs outside [0, 1] can round to an endpoint in binary64.
+    if (value === 0 && raw.startsWith("-") && /[1-9]/.test(raw.split(/[eE]/, 1)[0])) {
+      throw new InputError("probability", line);
+    }
+    if (value === 1) {
+      const [mantissa, exponent = "0"] = raw.replace(/^\+/, "").split(/[eE]/);
+      const [whole, fraction = ""] = mantissa.split(".");
+      const digits = (whole + fraction).replace(/^0+/, "");
+      const integerDigits = digits.length + Number(exponent) - fraction.length;
+      if (integerDigits > 1 || (integerDigits === 1 && !/^10*$/.test(digits))) {
+        throw new InputError("probability", line);
+      }
+    }
     return value;
   }
 

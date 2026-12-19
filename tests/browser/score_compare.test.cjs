@@ -126,6 +126,15 @@ test("identifies invalid CSV fields by physical row", () => {
   }
 });
 
+test("checks decimal bounds before rounding can hide invalid probabilities", () => {
+  for (const score of ["-1e-400", "1.00000000000000001", "100000000000000001e-17", ".10000000000000001E1"]) {
+    assert.throws(() => engine.prepare(header + `x,0,0.2,${score}\n`), { code: "probability", row: 2 });
+  }
+  for (const score of ["-0.000e9", "+001.00", ".1E1", "100e-2", "0.99999999999999999"]) {
+    assert.doesNotThrow(() => engine.prepare(header + `x,0,${score},0.2\n`));
+  }
+});
+
 test("compares selected columns and keeps their original headers and positions", () => {
   const table = engine.readTable(
     '"Observed 24 months",Estimate,Loan Number,Ignored,Estimate\n' +
