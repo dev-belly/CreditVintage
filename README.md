@@ -11,34 +11,37 @@ break score ties by record ID.
 
 - **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
 - **Reproduce the numbers:** Run the 500-, 1,000- and 2,000-slot comparisons with Python's standard library. [Notebook](examples/sba_review_budget.ipynb) · [Open in Colab](https://colab.research.google.com/github/dev-belly/CreditVintage/blob/main/examples/sba_review_budget.ipynb) · [Evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip).
-- **Compare scores in your browser:** [Open the 1,000-slot example](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000) · [中文](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh). Open your own score CSV or [train from editable CSV inputs](#start-with-editable-csv-inputs).
-- **Compare models on public credit data:** [Start with the public benchmarks](#try-observed-public-data).
-- **Practice SQL on saved predictions:** [Recalculate all SBA review budgets and queue members](docs/SBA_REVIEW_SQL.md) with SQLite from this source checkout.
-- **Inspect decision-time data and human review:** [Trace source availability](#source-to-prediction-lineage) and [inspect the review workflow](#a-durable-human-review-workflow).
+- **Recount the overlap:** [Download the scores](https://dev-belly.github.io/CreditVintage/sba-credit/predictions.csv) and run the [standard-library example](examples/sba_overlap.py) below. [SQL replay](docs/SBA_REVIEW_SQL.md) also verifies queue membership and outcomes.
+- **Explore other workflows:** [Public benchmarks](#try-observed-public-data) · [Your CSV](#start-with-editable-csv-inputs) · [Source availability](#source-to-prediction-lineage) · [Case review](#a-durable-human-review-workflow).
 
-> **Data status:** The point-in-time event experiment is synthetic. The
-> [SBA study](docs/SBA_CREDIT.md) uses 35,000 observed loans and real funding/charge-off
-> dates, with mature time-separated cohorts. SBA approval fields come from a
-> retrospective snapshot. The [unemployment comparison](docs/SBA_UNEMPLOYMENT.md)
-> adds a feature whose publication date can be checked for every loan. Separate
-> [card](docs/CARD_CREDIT.md) and [German credit](docs/PUBLIC_CREDIT.md) experiments
-> use 30,000 and 1,000 historical observed records. Their native targets and
-> random customer splits cannot validate the event pipeline's time controls
-> or a deployable credit policy.
+## How much do the two lists agree?
 
-[Comparison with established tools and remaining gaps / 同方向项目对照](docs/COMPARISON.zh-CN.md).
+Open either budget to compare the **same 10,000 held-out loans**. Only the number of slots changes.
+Each percentage uses the size of **one** list as the denominator.
 
-The [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/) and
-[Chinese](https://dev-belly.github.io/CreditVintage/sba-brief/) browser briefs read nine
-aggregate comparisons generated from the fully refitted SBA evidence. Switch
-500 / 1,000 / 2,000 review slots, distinguish precision from event capture, and
-copy a link to the current comparison. At 1,000 slots, raw logistic captures
-26/89 events while independently calibrated scores capture 24/89, even though
-calibration improves Brier. This is retrospective concentration, not prevented
-loss or a way to tune a deployment threshold. Follow any result to the saved
-predictions, protocol and implementation; the complete table also works without
-JavaScript. Switching languages keeps the selected capacity, including in
-share links. [How this entry is built and checked](docs/SBA_BRIEF.md).
+| Slots per list | Shared loans | Isotonic ties selected at the cutoff | 中文试用 |
+| ---: | ---: | ---: | --- |
+| [1,000](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#en) | 920 (92%) | 84 of 1,173 | [复核 1,000 笔](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh) |
+| [500](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=500#en) | 224 (44.8%) | 500 of 915 | [复核 500 笔](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=500#zh) |
+
+At 500 slots, **915 loans share the highest calibrated score**. Record ID decides every place
+in that list. Open the cutoff audit to see how much the event count can vary across tie orders.
+Overlap measures agreement between lists. To judge how many observed events they contain,
+use the [outcome comparison](docs/SBA_BRIEF.md).
+
+From the repository root, point this command at the downloaded CSV. The example needs
+only Python 3.12+ and reads no outcome labels for ranking.
+
+```sh
+python examples/sba_overlap.py predictions.csv
+```
+
+The script also prints the 2,000-slot result (1,916 shared). It checks the saved scores
+without refitting. For a full replay, follow the [SBA study](docs/SBA_CREDIT.md).
+The historical funding cohorts come from a retrospective snapshot. These results do
+not measure prevented losses. The [unemployment study](docs/SBA_UNEMPLOYMENT.md) checks
+publication dates separately. The [card](docs/CARD_CREDIT.md) and [German credit](docs/PUBLIC_CREDIT.md)
+studies use different outcomes and random splits. The point-in-time event demo uses synthetic records.
 
 ## Start with editable CSV inputs
 

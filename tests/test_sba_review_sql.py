@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import random
+import runpy
 import shutil
 import zipfile
 from pathlib import Path
@@ -102,6 +103,27 @@ def bundle(tmp_path_factory):
     directory = tmp_path_factory.mktemp("sba-sql") / "report"
     write_sba_benchmark(directory)
     return directory
+
+
+def test_overlap_matches_browser_budgets_and_calibrated_ties(bundle):
+    compare = runpy.run_path(str(SCRIPT.with_name("sba_overlap.py")))["compare"]
+    assert compare(bundle / "predictions.csv") == [
+        (500, 224, 500, 915),
+        (1000, 920, 84, 1173),
+        (2000, 1916, 1084, 1173),
+    ]
+
+
+def test_overlap_rejects_duplicate_ids_and_nonfinite_scores(tmp_path):
+    compare = runpy.run_path(str(SCRIPT.with_name("sba_overlap.py")))["compare"]
+    path = tmp_path / "scores.csv"
+    header = "record_id,logistic,isotonic\n"
+    path.write_text(header + "x,0.3,0.1\nx,0.2,0.1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate"):
+        compare(path)
+    path.write_text(header + "x,nan,0.4\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="probability"):
+        compare(path)
 
 
 def test_actual_saved_sba_policies_and_all_queue_members_match_read_only(bundle, capsys):
