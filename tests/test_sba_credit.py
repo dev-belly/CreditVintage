@@ -377,6 +377,10 @@ def test_converter_rejects_wrong_original_hash_before_output(tmp_path):
     assert not output.exists()
 
 
-def test_sba_report_has_current_install_command():
-    template = (Path(__file__).parents[1] / "src/creditvintage/sba_report.html").read_text()
-    assert 'python -m pip install "creditvintage==0.9.0"' in template
+def test_sba_report_has_current_install_command(bundle):
+    page = (bundle / "index.html").read_text(encoding="utf-8")
+    assert (
+        "python -m pip install "
+        "https://github.com/dev-belly/CreditVintage/releases/download/v0.9.0/"
+        "creditvintage_research-0.9.0-py3-none-any.whl"
+    ) in page

@@ -52,7 +52,8 @@ python -m creditvintage sba-benchmark --out outputs/sba-credit
 python scripts/build_credit_brief.py outputs/sba-credit outputs/sba-brief
 ```
 
-本页由当前网站构建；已发布 v0.8.2 安装包用于离线重跑同一研究。
+本页由当前网站构建；[已发布的 v0.9.0 安装包](https://github.com/dev-belly/CreditVintage/releases/tag/v0.9.0)
+可用于离线重跑同一研究。
 原有研究报告、CLI、源样本、模型设置、数据协议与校验格式不变。
 
 ## 检查交互与数字
