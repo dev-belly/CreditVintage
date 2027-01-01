@@ -7,7 +7,10 @@ is a reproducible credit-risk study on 35,000 observed SBA loans. On the same
 2016–2017 holdout and 1,000-loan review budget, independent isotonic calibration
 lowered the Brier score from **0.009011 to 0.008819** and captured **24 of 89**
 recorded charge-offs, compared with **26 of 89** for raw Logistic. Both lists
-break score ties by record ID.
+use record ID for ties in the published comparison. Using the original
+Logistic probability to order equal isotonic scores recovers the full Logistic
+ranking on this cohort, with the same calibrated probabilities.
+[Tie-break experiment](docs/SBA_CREDIT.md#break-calibrated-ties-with-the-original-score).
 
 - **Try the 1,000-loan comparison:** [English](https://dev-belly.github.io/CreditVintage/sba-brief/en/#capacity=10) · [中文交互速览](https://dev-belly.github.io/CreditVintage/sba-brief/#capacity=10). Switch the review budget and share the result directly from the report.
 - **Reproduce the numbers:** Run the 500-, 1,000- and 2,000-slot comparisons with Python's standard library. [Notebook](examples/sba_review_budget.ipynb) · [Open in Colab](https://colab.research.google.com/github/dev-belly/CreditVintage/blob/main/examples/sba_review_budget.ipynb) · [Evidence ZIP](https://dev-belly.github.io/CreditVintage/sba-credit/evidence.zip).
@@ -129,7 +132,7 @@ are available for older exports. A copy of the repository can verify the same
 files from the command line with Node.js 18 or later:
 
 ```sh
-node scripts/verify_score_comparison.cjs predictions.csv creditvintage-comparison.json
+node scripts/verify_score_comparison.cjs predictions.csv creditvintage-sba-1000-comparison.json
 ```
 
 Open the SBA unemployment comparison [in English](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba-unemployment&slots=1000)

@@ -60,7 +60,7 @@ code { color: var(--ink); overflow-wrap: anywhere; }
 .column-mapping { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .column-mapping h3 { margin: 0; font-size: 1.05rem; }
 .mapping-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .7rem; }
-#unemployment-pair, .mapping-grid select { min-height: 42px; max-width: 100%; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); background: #fff; }
+#unemployment-pair, #b-ties, .mapping-grid select { min-height: 42px; max-width: 100%; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); background: #fff; }
 .mapping-grid select { display: block; width: 100%; min-width: 0; margin-top: .25rem; }
 .notice { margin-top: .6rem; font-weight: 600; font-size: .9rem; }
 .notice:empty { margin: 0; }
@@ -70,6 +70,7 @@ code { color: var(--ink); overflow-wrap: anywhere; }
 .budget-panel input[type="number"] { width: 100%; min-height: 42px; padding: .3rem .45rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); }
 .range-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
 input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 32px; accent-color: var(--accent); }
+.tie-order { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; }
 .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .model { margin: 0; border-top: 4px solid var(--accent); background: #ecf5ed; }
 .model + .model { border-top-color: #9d5726; background: #fdf5e9; }
@@ -99,3 +100,15 @@ dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
   .budget-panel > div { grid-column: 1 / -1; }
   .budget-panel input[type="number"] { width: 6rem; }
 }
+
+.overlap .group-events { font-size: .86rem; color: var(--accent); font-weight: 600; }
+#switch-impact { border-left: 3px solid var(--accent); padding: .75rem; background: #ecf5ed; }
+#switch-impact, #changes { overflow-wrap: anywhere; margin-bottom: 1rem; }
+#changes summary { font-weight: 650; padding: .5rem 0; }
+#changes select { display: block; width: 100%; min-height: 42px; margin-top: .3rem; padding: .35rem; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: .4rem; }
+#changes table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+#changes th, #changes td { text-align: right; border-bottom: 1px solid var(--line); padding: .5rem .15rem; }
+#changes tr > :first-child { width: 38%; text-align: left; white-space: pre-wrap; }
+#changes th { color: var(--muted); }
+.change-pages { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+.change-pages button:disabled { color: var(--muted); opacity: .65; cursor: default; }

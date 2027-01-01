@@ -88,6 +88,19 @@ const scoreCompare = (() => {
     if (!Number.isFinite(value) || value < 0 || value > 1) {
       throw new InputError("probability", line);
     }
+    // Decimal inputs outside [0, 1] can round to an endpoint in binary64.
+    if (value === 0 && raw.startsWith("-") && /[1-9]/.test(raw.split(/[eE]/, 1)[0])) {
+      throw new InputError("probability", line);
+    }
+    if (value === 1) {
+      const [mantissa, exponent = "0"] = raw.replace(/^\+/, "").split(/[eE]/);
+      const [whole, fraction = ""] = mantissa.split(".");
+      const digits = (whole + fraction).replace(/^0+/, "");
+      const integerDigits = digits.length + Number(exponent) - fraction.length;
+      if (integerDigits > 1 || (integerDigits === 1 && !/^10*$/.test(digits))) {
+        throw new InputError("probability", line);
+      }
+    }
     return value;
   }
 
@@ -137,10 +150,12 @@ const scoreCompare = (() => {
     return { format, rows, columns, sourceColumns };
   }
 
-  function rank(rows, key) {
+  function rank(rows, key, secondary) {
     const ordered = [...rows].sort((left, right) => {
       const byScore = right[key] - left[key];
       if (byScore) return byScore;
+      const bySecondary = secondary ? right[secondary] - left[secondary] : 0;
+      if (bySecondary) return bySecondary;
       if (left.id === right.id) return 0;
       return left.id < right.id ? -1 : 1;
     });
@@ -153,20 +168,41 @@ const scoreCompare = (() => {
     return { ordered, cumulative, brier: error / ordered.length };
   }
 
+  function overlapPrefixes(a, b) {
+    const overlap = new Uint32Array(a.ordered.length + 1);
+    const sharedEvents = new Uint32Array(overlap.length);
+    const otherRank = { a: new Uint32Array(overlap.length), b: new Uint32Array(overlap.length) };
+    const bPositions = new Map(b.ordered.map((row, index) => [row.id, index + 1]));
+    a.ordered.forEach((row, index) => {
+      // A record enters both lists at the later of its two positions.
+      const aRank = index + 1;
+      const bRank = bPositions.get(row.id);
+      otherRank.a[aRank] = bRank;
+      otherRank.b[bRank] = aRank;
+      const entry = Math.max(aRank, bRank);
+      overlap[entry] += 1;
+      sharedEvents[entry] += row.outcome;
+    });
+    for (let slots = 1; slots < overlap.length; slots += 1) {
+      overlap[slots] += overlap[slots - 1];
+      sharedEvents[slots] += sharedEvents[slots - 1];
+    }
+    return { overlap, sharedEvents, otherRank };
+  }
+
   function prepareTable(table, selection) {
     const { format, rows, columns, sourceColumns } = parse(table, selection);
     const a = rank(rows, "a");
     const b = rank(rows, "b");
-    const overlap = new Uint32Array(rows.length + 1);
-    const bPositions = new Map(b.ordered.map((row, index) => [row.id, index + 1]));
-    a.ordered.forEach((row, index) => {
-      // A record enters both lists at the later of its two positions.
-      overlap[Math.max(index + 1, bPositions.get(row.id))] += 1;
-    });
-    for (let slots = 1; slots <= rows.length; slots += 1) {
-      overlap[slots] += overlap[slots - 1];
-    }
-    return { format, columns, sourceColumns, size: rows.length, events: a.cumulative[rows.length], a, b, overlap };
+    const prefixes = overlapPrefixes(a, b);
+    return { format, columns, sourceColumns, size: rows.length, events: a.cumulative[rows.length], a, b, ...prefixes };
+  }
+
+  function withScoreATieBreak(prepared) {
+    const { a } = prepared;
+    // Changing the queue order leaves the probabilities and the cohort Brier score intact.
+    const b = { ...rank(a.ordered, "b", "a"), brier: prepared.b.brier };
+    return { ...prepared, b, ...overlapPrefixes(a, b), bTieBreak: "score_a" };
   }
 
   function prepare(source) {
@@ -211,10 +247,14 @@ const scoreCompare = (() => {
     };
   }
 
-  function compare(prepared, slots) {
+  function validateBudget(prepared, slots) {
     if (!Number.isInteger(slots) || slots < 1 || slots > prepared.size) {
       throw new RangeError("Review slots must be an integer within the cohort size.");
     }
+  }
+
+  function compare(prepared, slots) {
+    validateBudget(prepared, slots);
     function metrics(model) {
       const captured = model.cumulative[slots];
       return {
@@ -241,6 +281,34 @@ const scoreCompare = (() => {
     };
   }
 
+  // Keep the saved v1 comparison schema unchanged. These counts are derived
+  // from the same ranked rows, including the chosen tie order.
+  function outcomeBreakdown(prepared, slots) {
+    validateBudget(prepared, slots);
+    const both = prepared.sharedEvents[slots];
+    const onlyA = prepared.a.cumulative[slots] - both;
+    const onlyB = prepared.b.cumulative[slots] - both;
+    return { both, onlyA, onlyB, net: onlyB - onlyA };
+  }
+
+  function differencePage(prepared, slots, key, offset, limit) {
+    validateBudget(prepared, slots);
+    if (key !== "a" && key !== "b") throw new RangeError("Unknown review list.");
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1) {
+      throw new RangeError("Invalid page bounds.");
+    }
+    const rows = [];
+    if (offset >= slots - prepared.overlap[slots]) return rows;
+    let skipped = 0;
+    for (let rank = 1; rank <= slots && rows.length < limit; rank += 1) {
+      const other = prepared.otherRank[key][rank];
+      if (other <= slots || skipped++ < offset) continue;
+      const { id, outcome } = prepared[key].ordered[rank - 1];
+      rows.push({ id, outcome, rankA: key === "a" ? rank : other, rankB: key === "b" ? rank : other });
+    }
+    return rows;
+  }
+
   function exportComparison(prepared, slots, input) {
     return {
       schema: comparisonSchema,
@@ -249,7 +317,10 @@ const scoreCompare = (() => {
         ? Object.values(prepared.sourceColumns).map(({ header }) => header)
         : [...schemas[prepared.format]],
       ...(prepared.sourceColumns && { sourceColumns: prepared.sourceColumns }),
-      ranking: "Descending probability, then ascending record ID",
+      ...(prepared.bTieBreak && { bTieBreak: prepared.bTieBreak }),
+      ranking: prepared.bTieBreak
+        ? "Descending probability. Score B ties use descending Score A. Final ties use ascending record ID."
+        : "Descending probability, then ascending record ID",
       ...compare(prepared, slots),
       selectedIds: {
         a: prepared.a.ordered.slice(0, slots).map((row) => row.id),
@@ -279,6 +350,10 @@ const scoreCompare = (() => {
 
   function verifyComparison(csv, receipt, csvSha256) {
     if (receipt?.schema !== comparisonSchema) throw new ReplayError("schema");
+    const scoreATieBreak = Object.hasOwn(receipt, "bTieBreak");
+    if (scoreATieBreak && receipt.bTieBreak !== "score_a") {
+      throw new ReplayError("mismatch", "bTieBreak");
+    }
     const fingerprint = receipt.input?.csvSha256;
     const hasFingerprint = fingerprint !== undefined;
     if (hasFingerprint) {
@@ -301,7 +376,8 @@ const scoreCompare = (() => {
         return column - 1;
       })
       : undefined;
-    const prepared = prepareTable(table, selection);
+    const base = prepareTable(table, selection);
+    const prepared = scoreATieBreak ? withScoreATieBreak(base) : base;
     const { slots } = receipt;
     if (!Number.isInteger(slots) || slots < 1 || slots > prepared.size) {
       throw new ReplayError("budget");
@@ -315,7 +391,10 @@ const scoreCompare = (() => {
     return { rows: prepared.size, slots, cutoffAudit: hasCutoffAudit, csvSha256Verified: hasFingerprint };
   }
 
-  return { InputError, ReplayError, prepare, readTable, prepareTable, compare, exportComparison, verifyComparison };
+  return {
+    InputError, ReplayError, prepare, readTable, prepareTable, withScoreATieBreak,
+    compare, outcomeBreakdown, differencePage, exportComparison, verifyComparison,
+  };
 })();
 
 if (typeof module === "object" && module.exports) module.exports = scoreCompare;
